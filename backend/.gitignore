@@ -1,7 +1,6 @@
 # Gradle
 .gradle/
 build/
-!gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
 
@@ -18,6 +17,7 @@ out/
 HELP.md
 
 # Secrets & environment
+local.properties
 application-local.properties
 application-local.yml
 application-prod.properties
@@ -36,5 +36,6 @@ logs/
 # Compiled output
 *.class
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 *.war
 *.ear
