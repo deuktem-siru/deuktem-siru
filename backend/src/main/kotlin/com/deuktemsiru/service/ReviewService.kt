@@ -45,16 +45,16 @@ class ReviewService(
         require(req.rating in 1..5) { "별점은 1~5 사이여야 합니다." }
 
         val consumer = memberService.findMember(consumerId)
-        val store = storeRepository.findById(req.storeId)
-            .orElseThrow { NoSuchElementException("가게를 찾을 수 없습니다.") }
         val order = orderRepository.findById(req.orderId)
             .orElseThrow { NoSuchElementException("주문을 찾을 수 없습니다.") }
 
         require(order.consumer.memberId == consumerId) { "본인의 주문에만 리뷰를 작성할 수 있습니다." }
+        require(order.store.storeId == req.storeId) { "주문한 가게에만 리뷰를 작성할 수 있습니다." }
         require(order.status == OrderStatus.PICKED_UP) { "픽업 완료된 주문에만 리뷰를 작성할 수 있습니다." }
         require(!reviewRepository.existsByConsumerAndOrder(consumer, order)) { "이미 작성한 리뷰가 있습니다." }
 
-        val review = reviewRepository.save(
+        val store = order.store
+        reviewRepository.save(
             Review(
                 consumer = consumer,
                 store = store,
@@ -65,11 +65,7 @@ class ReviewService(
         )
 
         // 가게 평점 업데이트
-        val allReviews = reviewRepository.findByStoreAndIsDeletedFalseOrderByCreatedAtDesc(
-            store, PageRequest.of(0, Int.MAX_VALUE)
-        )
-        store.reviewCount = allReviews.size
-        store.ratingAvg = if (allReviews.isNotEmpty()) allReviews.map { it.rating }.average() else 0.0
+        updateStoreRating(store)
     }
 
     fun getStoreReviews(storeId: Long, page: Int, size: Int): StoreReviewListResponse {
@@ -101,11 +97,15 @@ class ReviewService(
         review.isDeleted = true
 
         // 가게 평점 재계산
-        val store = review.store
-        val remaining = reviewRepository.findByStoreAndIsDeletedFalseOrderByCreatedAtDesc(
-            store, PageRequest.of(0, Int.MAX_VALUE)
-        )
-        store.reviewCount = remaining.size
-        store.ratingAvg = if (remaining.isNotEmpty()) remaining.map { it.rating }.average() else 0.0
+        updateStoreRating(review.store)
+    }
+
+    // ── 내부 유틸 ────────────────────────────────────────────────────────────
+
+    /** 가게의 리뷰 수와 평균 평점을 DB에서 직접 집계하여 Store 엔티티에 반영합니다.
+     *  항상 @Transactional 컨텍스트를 가진 메서드(createReview/deleteReview)에서만 호출됩니다. */
+    private fun updateStoreRating(store: com.deuktemsiru.entity.Store) {
+        store.reviewCount = reviewRepository.countByStoreAndIsDeletedFalse(store).toInt()
+        store.ratingAvg = reviewRepository.findAverageRatingByStore(store) ?: 0.0
     }
 }

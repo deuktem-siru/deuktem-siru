@@ -2,6 +2,7 @@ package com.deuktemsiru.service
 
 import com.deuktemsiru.entity.FcmToken
 import com.deuktemsiru.repository.FcmTokenRepository
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -11,6 +12,7 @@ class FcmService(
     private val fcmTokenRepository: FcmTokenRepository,
     private val memberService: MemberService,
 ) {
+    private val log = LoggerFactory.getLogger(FcmService::class.java)
 
     @Transactional
     fun registerToken(memberId: Long, token: String, deviceInfo: String?) {
@@ -19,8 +21,17 @@ class FcmService(
         deviceInfo?.let { require(it.length <= 100) { "기기 정보는 최대 100자입니다." } }
 
         val member = memberService.findMember(memberId)
-        val saved = fcmTokenRepository.findByToken(token).orElseGet {
+        val existing = fcmTokenRepository.findByToken(token).orElse(null)
+        val saved = if (existing == null) {
             FcmToken(member = member, token = token)
+        } else {
+            // B4: 토큰이 다른 회원에게 속해 있으면 기존 레코드를 삭제하여 orphan 방지
+            if (existing.member.memberId != member.memberId) {
+                fcmTokenRepository.delete(existing)
+                FcmToken(member = member, token = token)
+            } else {
+                existing
+            }
         }
         saved.member = member
         saved.deviceInfo = deviceInfo
@@ -35,7 +46,7 @@ class FcmService(
         // 활성 토큰 개수를 반환해 운영 연동 지점을 명확히 남긴다.
         return activeTokens.size.also {
             if (it > 0) {
-                println("FCM stub: $it token(s), title=$title, body=$body")
+                log.info("FCM stub: {} token(s), title={}, body={}", it, title, body)
             }
         }
     }
