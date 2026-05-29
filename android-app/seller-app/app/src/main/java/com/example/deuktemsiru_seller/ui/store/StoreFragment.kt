@@ -9,7 +9,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -22,6 +21,13 @@ import com.example.deuktemsiru_seller.util.dp
 import com.example.deuktemsiru_seller.network.MenuItemUpdateRequest
 import com.example.deuktemsiru_seller.network.RetrofitClient
 import com.example.deuktemsiru_seller.network.UpdateStoreRequest
+import com.example.deuktemsiru_seller.util.emptyTextView
+import com.example.deuktemsiru_seller.util.renderChildren
+import com.example.deuktemsiru_seller.util.toast
+import com.example.deuktemsiru_seller.util.toClockMinutes
+import com.example.deuktemsiru_seller.util.toClockTime
+import com.example.deuktemsiru_seller.util.toWon
+import com.example.deuktemsiru_seller.util.visibleIf
 import kotlinx.coroutines.launch
 
 class StoreFragment : Fragment() {
@@ -67,7 +73,7 @@ class StoreFragment : Fragment() {
                 binding.etPhone.setText(store.phone ?: "")
                 binding.tvClosingTime.text = store.closingTime ?: ""
             }.onFailure {
-                Toast.makeText(requireContext(), "가게 정보를 불러올 수 없어요.", Toast.LENGTH_SHORT).show()
+                toast("가게 정보를 불러올 수 없어요.")
             }
         }
     }
@@ -93,9 +99,9 @@ class StoreFragment : Fragment() {
                 binding.etPhone.setText(store.phone)
                 binding.tvClosingTime.text = store.closingTime
                 exitEditMode()
-                Toast.makeText(requireContext(), "가게 정보가 저장되었어요.", Toast.LENGTH_SHORT).show()
+                toast("가게 정보가 저장되었어요.")
             }.onFailure {
-                Toast.makeText(requireContext(), "저장에 실패했어요.", Toast.LENGTH_SHORT).show()
+                toast("저장에 실패했어요.")
             }
             binding.btnSave.isEnabled = true
         }
@@ -115,15 +121,11 @@ class StoreFragment : Fragment() {
     }
 
     private fun renderMenus(menus: List<MenuItemApiResponse>) {
-        binding.menuContainer.removeAllViews()
-        if (menus.isEmpty()) {
-            binding.menuContainer.addView(menuEmptyView())
-            return
-        }
-
-        menus.forEach { menu ->
-            binding.menuContainer.addView(createMenuRow(menu))
-        }
+        binding.menuContainer.renderChildren(
+            items = menus,
+            emptyView = { requireContext().emptyTextView("등록된 메뉴가 없어요") },
+            itemView = ::createMenuRow,
+        )
     }
 
     private fun createMenuRow(menu: MenuItemApiResponse): View {
@@ -133,7 +135,7 @@ class StoreFragment : Fragment() {
             setPadding(0, 12.dp, 0, 12.dp)
         }
         val summary = TextView(requireContext()).apply {
-            text = "${menu.emoji} ${menu.name}\n%,d원".format(menu.originalPrice)
+            text = "${menu.displayEmoji} ${menu.name}\n${menu.originalPrice.toWon()}"
             textSize = 13f
             setTextColor(ContextCompat.getColor(requireContext(), R.color.text))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -158,20 +160,13 @@ class StoreFragment : Fragment() {
         return row
     }
 
-    private fun menuEmptyView(): View = TextView(requireContext()).apply {
-        text = "등록된 메뉴가 없어요"
-        textSize = 13f
-        setTextColor(ContextCompat.getColor(requireContext(), R.color.text_sub))
-        setPadding(0, 16.dp, 0, 16.dp)
-    }
-
     private fun showMenuEditDialog(menu: MenuItemApiResponse) {
         val form = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16.dp, 8.dp, 16.dp, 0)
         }
-        val nameField = editText("메뉴명", menu.name, "text")
-        val priceField = editText("정상가", menu.originalPrice.toString(), "number")
+        val nameField = editText("메뉴명", menu.name)
+        val priceField = editText("정상가", menu.originalPrice.toString(), numeric = true)
         form.addView(nameField)
         form.addView(priceField)
 
@@ -187,12 +182,12 @@ class StoreFragment : Fragment() {
             .show()
     }
 
-    private fun editText(hint: String, value: String, type: String): EditText =
+    private fun editText(hint: String, value: String, numeric: Boolean = false): EditText =
         EditText(requireContext()).apply {
             this.hint = hint
             setText(value)
             textSize = 14f
-            inputType = if (type == "number") android.text.InputType.TYPE_CLASS_NUMBER
+            inputType = if (numeric) android.text.InputType.TYPE_CLASS_NUMBER
                         else android.text.InputType.TYPE_CLASS_TEXT
         }
 
@@ -200,10 +195,10 @@ class StoreFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching {
                 RetrofitClient.api.updateMenu(menuId, req)
-                Toast.makeText(requireContext(), "메뉴가 수정됐어요.", Toast.LENGTH_SHORT).show()
+                toast("메뉴가 수정됐어요.")
                 loadMenus()
             }.onFailure {
-                Toast.makeText(requireContext(), "메뉴 수정에 실패했어요.", Toast.LENGTH_SHORT).show()
+                toast("메뉴 수정에 실패했어요.")
             }
         }
     }
@@ -216,10 +211,10 @@ class StoreFragment : Fragment() {
                 viewLifecycleOwner.lifecycleScope.launch {
                     runCatching {
                         RetrofitClient.api.deleteMenu(menu.id)
-                        Toast.makeText(requireContext(), "메뉴가 삭제됐어요.", Toast.LENGTH_SHORT).show()
+                        toast("메뉴가 삭제됐어요.")
                         loadMenus()
                     }.onFailure {
-                        Toast.makeText(requireContext(), "메뉴 삭제에 실패했어요.", Toast.LENGTH_SHORT).show()
+                        toast("메뉴 삭제에 실패했어요.")
                     }
                 }
             }
@@ -230,38 +225,35 @@ class StoreFragment : Fragment() {
     // ── 편집 모드 ─────────────────────────────────────────────
 
     private fun enterEditMode() {
-        isEditMode = true
-        binding.etAddress.isEnabled = true
-        binding.etPhone.isEnabled = true
-        binding.etAddress.setTextColor(ContextCompat.getColor(requireContext(), R.color.text))
-        binding.etPhone.setTextColor(ContextCompat.getColor(requireContext(), R.color.text))
-        binding.tvClosingTimeArrow.visibility = View.VISIBLE
-        binding.btnEdit.visibility = View.GONE
-        binding.btnSave.visibility = View.VISIBLE
+        setEditMode(true)
         binding.etAddress.requestFocus()
         val imm = requireContext().getSystemService(InputMethodManager::class.java)
         imm.showSoftInput(binding.etAddress, InputMethodManager.SHOW_IMPLICIT)
     }
 
     private fun exitEditMode() {
-        isEditMode = false
-        binding.etAddress.isEnabled = false
-        binding.etPhone.isEnabled = false
-        binding.tvClosingTimeArrow.visibility = View.GONE
-        binding.btnEdit.visibility = View.VISIBLE
-        binding.btnSave.visibility = View.GONE
+        setEditMode(false)
         val imm = requireContext().getSystemService(InputMethodManager::class.java)
         imm.hideSoftInputFromWindow(binding.root.windowToken, 0)
     }
 
+    private fun setEditMode(enabled: Boolean) {
+        isEditMode = enabled
+        binding.etAddress.isEnabled = enabled
+        binding.etPhone.isEnabled = enabled
+        binding.etAddress.setTextColor(ContextCompat.getColor(requireContext(), R.color.text))
+        binding.etPhone.setTextColor(ContextCompat.getColor(requireContext(), R.color.text))
+        binding.tvClosingTimeArrow.visibleIf(enabled)
+        binding.btnEdit.visibleIf(!enabled)
+        binding.btnSave.visibleIf(enabled)
+    }
+
     private fun showTimePicker() {
         val current = binding.tvClosingTime.text?.toString() ?: "21:00"
-        val parts = current.split(":")
-        val hour = parts.getOrNull(0)?.toIntOrNull() ?: 21
-        val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val minutes = current.toClockMinutes(defaultHour = 21)
         TimePickerDialog(requireContext(), { _, h, m ->
-            binding.tvClosingTime.text = "%02d:%02d".format(h, m)
-        }, hour, minute, true).show()
+            binding.tvClosingTime.text = (h * 60 + m).toClockTime()
+        }, minutes / 60, minutes % 60, true).show()
     }
 
     // ── 유틸 ──────────────────────────────────────────────────

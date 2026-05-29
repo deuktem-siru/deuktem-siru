@@ -2,7 +2,6 @@ package com.example.deuktemsiru_seller.ui.auth
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -11,7 +10,10 @@ import com.example.deuktemsiru_seller.MainActivity
 import com.example.deuktemsiru_seller.data.SessionManager
 import com.example.deuktemsiru_seller.databinding.ActivityLoginBinding
 import com.example.deuktemsiru_seller.network.DebugLoginRequest
+import com.example.deuktemsiru_seller.network.LoginData
 import com.example.deuktemsiru_seller.network.RetrofitClient
+import com.example.deuktemsiru_seller.util.toast
+import com.example.deuktemsiru_seller.util.visibleIf
 import com.kakao.sdk.auth.model.OAuthToken
 import com.kakao.sdk.common.model.ClientError
 import com.kakao.sdk.common.model.ClientErrorCause
@@ -38,13 +40,13 @@ class LoginActivity : AppCompatActivity() {
         }
 
         if (BuildConfig.DEBUG) {
-            binding.layoutDebugForm.visibility = View.VISIBLE
+            binding.layoutDebugForm.visibleIf(true)
         }
 
         binding.btnLogin.setOnClickListener {
             val id = binding.etLoginId.text?.toString()?.trim() ?: ""
             if (id.isBlank()) {
-                Toast.makeText(this, "디버그 ID 또는 판매자 이메일을 입력해주세요", Toast.LENGTH_SHORT).show()
+                toast("디버그 ID 또는 판매자 이메일을 입력해주세요")
                 return@setOnClickListener
             }
             if (id == "mock") {
@@ -77,11 +79,7 @@ class LoginActivity : AppCompatActivity() {
             }.onSuccess { response ->
                 val loginData = response.data
                 if (loginData != null) {
-                    session.memberId = loginData.member.memberId
-                    session.nickname = loginData.member.nickname
-                    session.accessToken = loginData.accessToken
-                    session.refreshToken = loginData.refreshToken
-                    navigateToMain()
+                    saveLoginData(loginData)
                 } else {
                     showError("디버그 로그인 응답이 올바르지 않습니다.")
                 }
@@ -138,7 +136,7 @@ class LoginActivity : AppCompatActivity() {
 
     private fun handleKakaoError(error: Throwable) {
         if (!error.isUserCancelled()) {
-            Toast.makeText(this, "카카오 로그인 실패: ${error.message}", Toast.LENGTH_SHORT).show()
+            toast("카카오 로그인 실패: ${error.message}")
         }
         setLoading(false)
     }
@@ -155,11 +153,7 @@ class LoginActivity : AppCompatActivity() {
             }.onSuccess { response ->
                 val loginData = response.data
                 if (loginData != null) {
-                    session.memberId = loginData.member.memberId
-                    session.nickname = loginData.member.nickname
-                    session.accessToken = loginData.accessToken
-                    session.refreshToken = loginData.refreshToken
-                    navigateToMain()
+                    saveLoginData(loginData)
                 } else {
                     showError("로그인 응답이 올바르지 않습니다.")
                 }
@@ -175,17 +169,30 @@ class LoginActivity : AppCompatActivity() {
         finish()
     }
 
+    private fun saveLoginData(loginData: LoginData) {
+        if (!loginData.member.role.equals("SELLER", ignoreCase = true)) {
+            session.clear()
+            showError("판매자 계정으로 로그인해주세요.")
+            return
+        }
+        session.memberId = loginData.member.memberId
+        session.nickname = loginData.member.nickname
+        session.accessToken = loginData.accessToken
+        session.refreshToken = loginData.refreshToken
+        navigateToMain()
+    }
+
     private fun Throwable.isUserCancelled() =
         this is ClientError && reason == ClientErrorCause.Cancelled
 
     private fun setLoading(loading: Boolean) {
-        binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+        binding.progressBar.visibleIf(loading)
         binding.btnKakaoLogin.isEnabled = !loading
         binding.btnLogin.isEnabled = !loading
         binding.etLoginId.isEnabled = !loading
     }
 
     private fun showError(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        toast(message, Toast.LENGTH_LONG)
     }
 }

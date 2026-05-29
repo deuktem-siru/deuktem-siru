@@ -2,13 +2,10 @@ package com.example.deuktemsiru_seller.ui.product
 
 import android.content.Intent
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.app.TimePickerDialog
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -21,7 +18,20 @@ import com.example.deuktemsiru_seller.network.MenuItemApiResponse
 import com.example.deuktemsiru_seller.network.RetrofitClient
 import com.example.deuktemsiru_seller.network.SaleItemCreateRequest
 import com.example.deuktemsiru_seller.ui.registration.MenuRegistrationActivity
+import com.example.deuktemsiru_seller.util.PickupTimeState
+import com.example.deuktemsiru_seller.util.bindDiscountPresets
+import com.example.deuktemsiru_seller.util.discountPresetViews
+import com.example.deuktemsiru_seller.util.emptyTextView
+import com.example.deuktemsiru_seller.util.inflateInto
+import com.example.deuktemsiru_seller.util.renderChildren
+import com.example.deuktemsiru_seller.util.refreshDiscountPresets
+import com.example.deuktemsiru_seller.util.setSelectedChip
+import com.example.deuktemsiru_seller.util.setupQuantityControls
+import com.example.deuktemsiru_seller.util.toWon
+import com.example.deuktemsiru_seller.util.toast
+import com.example.deuktemsiru_seller.util.visibleIf
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class ProductListingActivity : AppCompatActivity() {
 
@@ -33,8 +43,7 @@ class ProductListingActivity : AppCompatActivity() {
     private var selectedDiscountRate = 20
     private var selectedPriceMode: String = "rate"
     private var selectedQuantity = 5
-    private var pickupStartMinutes = 16 * 60 + 30
-    private var pickupEndMinutes = 18 * 60
+    private val pickupTime = PickupTimeState()
     private var reloadMenusOnResume = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,7 +76,7 @@ class ProductListingActivity : AppCompatActivity() {
                 menus = RetrofitClient.api.getMenus().data ?: emptyList()
                 loadStep(1)
             } catch (e: Exception) {
-                Toast.makeText(this@ProductListingActivity, "메뉴를 불러올 수 없어요", Toast.LENGTH_SHORT).show()
+                toast("메뉴를 불러올 수 없어요")
                 finish()
             }
         }
@@ -75,44 +84,31 @@ class ProductListingActivity : AppCompatActivity() {
 
     private fun loadStep(step: Int) {
         currentStep = step
-        binding.progress1.setBackgroundResource(if (step >= 1) R.drawable.bg_progress_active else R.drawable.bg_progress_inactive)
-        binding.progress2.setBackgroundResource(if (step >= 2) R.drawable.bg_progress_active else R.drawable.bg_progress_inactive)
+        listOf(binding.progress1, binding.progress2).forEachIndexed { index, progress ->
+            progress.setBackgroundResource(if (step > index) R.drawable.bg_progress_active else R.drawable.bg_progress_inactive)
+        }
         binding.tvStepLabel.text = "$step/2"
         binding.stepContainer.removeAllViews()
 
-        if (step == 1) {
-            binding.btnPrev.visibility = View.GONE
-            binding.btnNext.text = "다음"
-            val stepView = LayoutInflater.from(this).inflate(R.layout.step_choose_menu, binding.stepContainer, false)
-            binding.stepContainer.addView(stepView)
-            setupStep1(stepView)
-        } else {
-            binding.btnPrev.visibility = View.VISIBLE
-            binding.btnNext.text = "상품 등록"
-            val stepView = LayoutInflater.from(this).inflate(R.layout.step_sale_details, binding.stepContainer, false)
-            binding.stepContainer.addView(stepView)
-            setupStep2(stepView)
+        val (layoutRes, nextText, setup) = when (step) {
+            1 -> Triple(R.layout.step_choose_menu, "다음", ::setupStep1)
+            else -> Triple(R.layout.step_sale_details, "상품 등록", ::setupStep2)
         }
+        binding.btnPrev.visibleIf(step > 1)
+        binding.btnNext.text = nextText
+        setup(layoutInflater.inflateInto(layoutRes, binding.stepContainer))
     }
 
     private fun setupStep1(view: View) {
         val container = view.findViewById<android.widget.LinearLayout>(R.id.menu_list_container)
-        container.removeAllViews()
-
-        if (menus.isEmpty()) {
-            val empty = TextView(this).apply {
-                text = "등록된 메뉴가 없어요. 먼저 메뉴를 추가해주세요."
-                textSize = 13f
-                setTextColor(getColor(R.color.text_sub))
-                setPadding(0, 16, 0, 16)
-            }
-            container.addView(empty)
-        } else {
-            menus.forEach { menu ->
+        container.renderChildren(
+            items = menus,
+            emptyView = { emptyTextView("등록된 메뉴가 없어요. 먼저 메뉴를 추가해주세요.") },
+        ) { menu ->
                 val itemBinding = ItemChooseMenuBinding.inflate(LayoutInflater.from(this), container, false)
-                itemBinding.tvMenuEmoji.text = menu.emoji
+                itemBinding.tvMenuEmoji.text = menu.displayEmoji
                 itemBinding.tvMenuName.text = menu.name
-                itemBinding.tvMenuPrice.text = "%,d원".format(menu.originalPrice)
+                itemBinding.tvMenuPrice.text = menu.originalPrice.toWon()
                 updateMenuSelection(itemBinding, menu == selectedMenu)
                 itemBinding.root.setOnClickListener {
                     selectedMenu = if (selectedMenu?.id == menu.id) null else menu
@@ -129,8 +125,7 @@ class ProductListingActivity : AppCompatActivity() {
                 itemBinding.btnDeleteMenu.setOnClickListener {
                     confirmDeleteMenu(menu)
                 }
-                container.addView(itemBinding.root)
-            }
+                itemBinding.root
         }
 
         view.findViewById<TextView>(R.id.btn_new_menu).setOnClickListener {
@@ -150,9 +145,9 @@ class ProductListingActivity : AppCompatActivity() {
 
     private fun setupStep2(view: View) {
         val menu = selectedMenu ?: return
-        view.findViewById<TextView>(R.id.tv_selected_emoji).text = menu.emoji
+        view.findViewById<TextView>(R.id.tv_selected_emoji).text = menu.displayEmoji
         view.findViewById<TextView>(R.id.tv_selected_name).text = menu.name
-        view.findViewById<TextView>(R.id.tv_selected_price).text = "정상가 %,d원".format(menu.originalPrice)
+        view.findViewById<TextView>(R.id.tv_selected_price).text = "정상가 ${menu.originalPrice.toWon()}"
 
         val layoutRateMode = view.findViewById<android.widget.LinearLayout>(R.id.layout_rate_mode)
         val layoutPriceMode = view.findViewById<android.widget.LinearLayout>(R.id.layout_price_mode)
@@ -161,20 +156,14 @@ class ProductListingActivity : AppCompatActivity() {
 
         fun updateModeUI() {
             if (selectedPriceMode == "rate") {
-                layoutRateMode.visibility = android.view.View.VISIBLE
-                layoutPriceMode.visibility = android.view.View.GONE
-                btnModeRate.setBackgroundResource(R.drawable.bg_discount_preset_selected)
-                btnModeRate.setTextColor(getColor(R.color.white))
-                btnModePrice.setBackgroundResource(R.drawable.bg_discount_preset_normal)
-                btnModePrice.setTextColor(getColor(R.color.text_sub))
+                layoutRateMode.visibleIf(true)
+                layoutPriceMode.visibleIf(false)
             } else {
-                layoutRateMode.visibility = android.view.View.GONE
-                layoutPriceMode.visibility = android.view.View.VISIBLE
-                btnModePrice.setBackgroundResource(R.drawable.bg_discount_preset_selected)
-                btnModePrice.setTextColor(getColor(R.color.white))
-                btnModeRate.setBackgroundResource(R.drawable.bg_discount_preset_normal)
-                btnModeRate.setTextColor(getColor(R.color.text_sub))
+                layoutRateMode.visibleIf(false)
+                layoutPriceMode.visibleIf(true)
             }
+            btnModeRate.setSelectedChip(selectedPriceMode == "rate")
+            btnModePrice.setSelectedChip(selectedPriceMode == "price")
         }
 
         updateModeUI()
@@ -183,50 +172,25 @@ class ProductListingActivity : AppCompatActivity() {
 
         val etDiscount = view.findViewById<android.widget.EditText>(R.id.et_discount_rate)
         val tvDiscounted = view.findViewById<TextView>(R.id.tv_discounted_price)
-        val tvQty = view.findViewById<TextView>(R.id.tv_quantity)
-
-        val presetIds = mapOf(
-            10 to view.findViewById<TextView>(R.id.preset_30),
-            20 to view.findViewById<TextView>(R.id.preset_50),
-            30 to view.findViewById<TextView>(R.id.preset_60),
-            40 to view.findViewById<TextView>(R.id.preset_70),
-        )
-        presetIds.forEach { (discount, presetView) -> presetView.text = "$discount%" }
+        val presetIds = discountPresetViews(view)
 
         fun refreshDiscount() {
             val rate = etDiscount.text?.toString()?.toIntOrNull() ?: 0
             selectedDiscountRate = rate
             val discounted = menu.originalPrice * (100 - rate) / 100
-            tvDiscounted.text = "%,d원".format(discounted)
-            presetIds.forEach { (d, tv) ->
-                val sel = d == rate
-                tv.setBackgroundResource(if (sel) R.drawable.bg_discount_preset_selected else R.drawable.bg_discount_preset_normal)
-                tv.setTextColor(getColor(if (sel) R.color.white else R.color.text_sub))
-            }
+            tvDiscounted.text = discounted.toWon()
+            refreshDiscountPresets(presetIds, rate)
         }
 
         etDiscount.setText(selectedDiscountRate.toString())
-        refreshDiscount()
-        etDiscount.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = refreshDiscount()
-            override fun afterTextChanged(s: Editable?) = Unit
-        })
-        presetIds.forEach { (d, tv) ->
-            tv.setOnClickListener {
-                selectedDiscountRate = d
-                etDiscount.setText(d.toString())
-                etDiscount.setSelection(etDiscount.text?.length ?: 0)
-            }
-        }
+        etDiscount.bindDiscountPresets(
+            presets = presetIds,
+            selectedRate = { selectedDiscountRate },
+            onRateChanged = { selectedDiscountRate = it },
+            refresh = ::refreshDiscount,
+        )
 
-        tvQty.text = selectedQuantity.toString()
-        view.findViewById<View>(R.id.btn_qty_minus).setOnClickListener {
-            if (selectedQuantity > 1) { selectedQuantity--; tvQty.text = selectedQuantity.toString() }
-        }
-        view.findViewById<View>(R.id.btn_qty_plus).setOnClickListener {
-            if (selectedQuantity < 99) { selectedQuantity++; tvQty.text = selectedQuantity.toString() }
-        }
+        setupQuantityControls(view, selectedQuantity) { selectedQuantity = it }
 
         val containerStart = view.findViewById<android.widget.LinearLayout>(R.id.container_pickup_start)
         val containerEnd = view.findViewById<android.widget.LinearLayout>(R.id.container_pickup_end)
@@ -242,8 +206,8 @@ class ProductListingActivity : AppCompatActivity() {
         }
 
         fun refreshPickupViews() {
-            tvStart.text = formatTime(pickupStartMinutes)
-            tvEnd.text = formatTime(pickupEndMinutes)
+            tvStart.text = pickupTime.startLabel
+            tvEnd.text = pickupTime.endLabel
         }
 
         fun showTimePicker(initialMinutes: Int, onPicked: (Int) -> Unit) {
@@ -254,25 +218,25 @@ class ProductListingActivity : AppCompatActivity() {
         }
 
         fun setDuration(minutes: Int) {
-            pickupEndMinutes = (pickupStartMinutes + minutes).coerceAtMost(23 * 60 + 59)
+            pickupTime.setDuration(minutes)
             highlightContainer(containerEnd, containerStart)
             refreshPickupViews()
         }
 
         containerStart.setOnClickListener {
             highlightContainer(containerStart, containerEnd)
-            showTimePicker(pickupStartMinutes) { picked ->
-                pickupStartMinutes = picked
-                if (pickupEndMinutes <= pickupStartMinutes) pickupEndMinutes = (pickupStartMinutes + 60).coerceAtMost(23 * 60 + 59)
+            showTimePicker(pickupTime.startMinutes) { picked ->
+                pickupTime.startMinutes = picked
+                pickupTime.ensureEndAfterStart(minDurationMinutes = 60)
             }
         }
         containerEnd.setOnClickListener {
             highlightContainer(containerEnd, containerStart)
-            showTimePicker(pickupEndMinutes) { picked ->
-                if (picked <= pickupStartMinutes) {
-                    Toast.makeText(this, "마감 시간은 시작 시간보다 늦어야 해요.", Toast.LENGTH_SHORT).show()
+            showTimePicker(pickupTime.endMinutes) { picked ->
+                if (picked <= pickupTime.startMinutes) {
+                    toast("마감 시간은 시작 시간보다 늦어야 해요.")
                 } else {
-                    pickupEndMinutes = picked
+                    pickupTime.endMinutes = picked
                 }
             }
         }
@@ -283,41 +247,31 @@ class ProductListingActivity : AppCompatActivity() {
     }
 
     private fun onNextClicked() {
-        if (currentStep == 1) {
-            if (selectedMenu == null) { Toast.makeText(this, "메뉴를 선택해주세요", Toast.LENGTH_SHORT).show(); return }
-            loadStep(2)
-        } else {
-            if (selectedPriceMode == "rate" && selectedDiscountRate !in 1..99) { Toast.makeText(this, "1~99 사이의 할인율을 입력해주세요", Toast.LENGTH_SHORT).show(); return }
-            if (pickupEndMinutes <= pickupStartMinutes) { Toast.makeText(this, "픽업 종료 시간이 시작 시간보다 늦어야 해요.", Toast.LENGTH_SHORT).show(); return }
-            registerProduct()
+        when {
+            currentStep == 1 && selectedMenu == null -> toast("메뉴를 선택해주세요")
+            currentStep == 1 -> loadStep(2)
+            validateSaleDetails() -> registerProduct()
         }
+    }
+
+    private fun validateSaleDetails(): Boolean {
+        if (selectedPriceMode == "rate" && selectedDiscountRate !in 1..99) {
+            toast("1~99 사이의 할인율을 입력해주세요")
+            return false
+        }
+        if (pickupTime.endMinutes <= pickupTime.startMinutes) {
+            toast("픽업 종료 시간이 시작 시간보다 늦어야 해요.")
+            return false
+        }
+        return true
     }
 
     private fun registerProduct() {
         val menu = selectedMenu ?: return
-        binding.btnNext.isEnabled = false
-        binding.btnNext.text = "등록 중..."
+        setSubmitting(true)
         lifecycleScope.launch {
             try {
-                val discountPrice = if (selectedPriceMode == "price") {
-                    val stepView = binding.stepContainer.getChildAt(0) ?: return@launch
-                    val price = stepView.findViewById<android.widget.EditText>(R.id.et_direct_price)
-                        ?.text?.toString()?.toIntOrNull() ?: run {
-                        Toast.makeText(this@ProductListingActivity, "할인가를 입력해주세요", Toast.LENGTH_SHORT).show()
-                        binding.btnNext.isEnabled = true
-                        binding.btnNext.text = "상품 등록"
-                        return@launch
-                    }
-                    if (price <= 0 || price >= menu.originalPrice) {
-                        Toast.makeText(this@ProductListingActivity, "할인가는 정가보다 낮은 1원 이상이어야 해요.", Toast.LENGTH_SHORT).show()
-                        binding.btnNext.isEnabled = true
-                        binding.btnNext.text = "상품 등록"
-                        return@launch
-                    }
-                    price
-                } else {
-                    menu.originalPrice * (100 - selectedDiscountRate) / 100
-                }
+                val discountPrice = resolveDiscountPrice(menu) ?: return@launch
                 val response = RetrofitClient.api.createSaleItem(
                     SaleItemCreateRequest(
                         menuItemId = menu.id,
@@ -325,15 +279,15 @@ class ProductListingActivity : AppCompatActivity() {
                         discountPrice = discountPrice,
                         originalPrice = menu.originalPrice,
                         quantityTotal = selectedQuantity,
-                        pickupStart = formatTime(pickupStartMinutes),
-                        pickupEnd = formatTime(pickupEndMinutes),
-                        availableDate = java.time.LocalDate.now().toString(),
+                        pickupStart = pickupTime.startLabel,
+                        pickupEnd = pickupTime.endLabel,
+                        availableDate = LocalDate.now().toString(),
                     ),
                 )
                 if (response.code !in 200..299 || response.data == null) {
                     throw IllegalStateException(response.message)
                 }
-                Toast.makeText(this@ProductListingActivity, "상품이 등록됐어요!", Toast.LENGTH_SHORT).show()
+                toast("상품이 등록됐어요!")
                 val intent = android.content.Intent(this@ProductListingActivity, com.example.deuktemsiru_seller.MainActivity::class.java).apply {
                     flags = android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
                     putExtra("navigate_to_product", true)
@@ -341,11 +295,37 @@ class ProductListingActivity : AppCompatActivity() {
                 startActivity(intent)
                 finish()
             } catch (e: Exception) {
-                Toast.makeText(this@ProductListingActivity, "등록에 실패했어요", Toast.LENGTH_SHORT).show()
-                binding.btnNext.isEnabled = true
-                binding.btnNext.text = "상품 등록"
+                toast("등록에 실패했어요")
+                setSubmitting(false)
             }
         }
+    }
+
+    private fun resolveDiscountPrice(menu: MenuItemApiResponse): Int? {
+        if (selectedPriceMode != "price") {
+            return menu.originalPrice * (100 - selectedDiscountRate) / 100
+        }
+        val stepView = binding.stepContainer.getChildAt(0) ?: return null
+        val price = stepView.findViewById<android.widget.EditText>(R.id.et_direct_price)
+            ?.text?.toString()?.toIntOrNull()
+        return when {
+            price == null -> {
+                toast("할인가를 입력해주세요")
+                setSubmitting(false)
+                null
+            }
+            price <= 0 || price >= menu.originalPrice -> {
+                toast("할인가는 정가보다 낮은 1원 이상이어야 해요.")
+                setSubmitting(false)
+                null
+            }
+            else -> price
+        }
+    }
+
+    private fun setSubmitting(submitting: Boolean) {
+        binding.btnNext.isEnabled = !submitting
+        binding.btnNext.text = if (submitting) "등록 중..." else "상품 등록"
     }
 
     private fun confirmDeleteMenu(menu: MenuItemApiResponse) {
@@ -358,16 +338,14 @@ class ProductListingActivity : AppCompatActivity() {
                         RetrofitClient.api.deleteMenu(menu.id)
                     }.onSuccess {
                         if (selectedMenu?.id == menu.id) selectedMenu = null
-                        Toast.makeText(this@ProductListingActivity, "메뉴가 삭제됐어요", Toast.LENGTH_SHORT).show()
+                        toast("메뉴가 삭제됐어요")
                         loadMenus()
                     }.onFailure {
-                        Toast.makeText(this@ProductListingActivity, "메뉴 삭제에 실패했어요", Toast.LENGTH_SHORT).show()
+                        toast("메뉴 삭제에 실패했어요")
                     }
                 }
             }
             .setNegativeButton("취소", null)
             .show()
     }
-
-    private fun formatTime(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
 }

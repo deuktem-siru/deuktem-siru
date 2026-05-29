@@ -1,8 +1,6 @@
 package com.example.deuktemsiru_seller.ui.notification
 
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -15,10 +13,16 @@ import androidx.lifecycle.lifecycleScope
 import com.example.deuktemsiru_seller.R
 import com.example.deuktemsiru_seller.data.SessionManager
 import com.example.deuktemsiru_seller.databinding.FragmentNotificationBinding
+import com.example.deuktemsiru_seller.network.NotificationTarget
 import com.example.deuktemsiru_seller.network.NotificationApiResponse
 import com.example.deuktemsiru_seller.util.dp
 import com.example.deuktemsiru_seller.network.RetrofitClient
 import com.example.deuktemsiru_seller.network.SendNotificationRequest
+import com.example.deuktemsiru_seller.util.renderChildren
+import com.example.deuktemsiru_seller.util.setSelectedChip
+import com.example.deuktemsiru_seller.util.simpleTextWatcher
+import com.example.deuktemsiru_seller.util.toast
+import com.example.deuktemsiru_seller.util.visibleIf
 import kotlinx.coroutines.launch
 
 class NotificationFragment : Fragment() {
@@ -26,10 +30,8 @@ class NotificationFragment : Fragment() {
     private var _binding: FragmentNotificationBinding? = null
     private val binding get() = _binding!!
 
-    private var selectedTarget = "regular" // "regular" or "nearby"
+    private var selectedTarget = NotificationTarget.Regular
     private var selectedRadiusKm = 3
-
-    private val defaultPhrases: MutableList<String> by lazy { loadPhrases() }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentNotificationBinding.inflate(inflater, container, false)
@@ -50,7 +52,7 @@ class NotificationFragment : Fragment() {
         binding.btnSend.setOnClickListener {
             val message = binding.etMessage.text?.toString()?.trim() ?: ""
             if (message.isEmpty()) {
-                Toast.makeText(requireContext(), "메시지를 입력해주세요.", Toast.LENGTH_SHORT).show()
+                toast("메시지를 입력해주세요.")
                 return@setOnClickListener
             }
             if (!session.isLoggedIn()) return@setOnClickListener
@@ -67,11 +69,11 @@ class NotificationFragment : Fragment() {
         updateTargetUI()
 
         binding.optionRegular.setOnClickListener {
-            selectedTarget = "regular"
+            selectedTarget = NotificationTarget.Regular
             updateTargetUI()
         }
         binding.optionNearby.setOnClickListener {
-            selectedTarget = "nearby"
+            selectedTarget = NotificationTarget.Nearby
             updateTargetUI()
         }
 
@@ -81,28 +83,26 @@ class NotificationFragment : Fragment() {
     }
 
     private fun updateTargetUI() {
-        val isRegular = selectedTarget == "regular"
+        val isRegular = selectedTarget == NotificationTarget.Regular
         binding.optionRegular.setBackgroundResource(if (isRegular) R.drawable.bg_card_primary_border else R.drawable.bg_card_white)
         binding.optionNearby.setBackgroundResource(if (!isRegular) R.drawable.bg_card_primary_border else R.drawable.bg_card_white)
         binding.indicatorRegular.setBackgroundResource(if (isRegular) R.drawable.bg_rounded_primary else R.drawable.bg_rounded_muted)
         binding.indicatorNearby.setBackgroundResource(if (!isRegular) R.drawable.bg_rounded_primary else R.drawable.bg_rounded_muted)
-        binding.layoutNearbyOptions.visibility = if (!isRegular) View.VISIBLE else View.GONE
+        binding.layoutNearbyOptions.visibleIf(!isRegular)
         if (!isRegular) updateRadiusUI()
     }
 
     private fun updateRadiusUI() {
-        val activeRes = R.drawable.bg_button_primary
-        val inactiveRes = R.drawable.bg_rounded_muted
-        val activeColor = requireContext().getColor(R.color.white)
-        val inactiveColor = requireContext().getColor(R.color.text_sub)
-
         listOf(
             Pair(binding.btnRadius3, 3),
             Pair(binding.btnRadius5, 5),
             Pair(binding.btnRadius10, 10),
         ).forEach { (btn, km) ->
-            btn.setBackgroundResource(if (km == selectedRadiusKm) activeRes else inactiveRes)
-            btn.setTextColor(if (km == selectedRadiusKm) activeColor else inactiveColor)
+            btn.setSelectedChip(
+                selected = km == selectedRadiusKm,
+                selectedBackground = R.drawable.bg_button_primary,
+                unselectedBackground = R.drawable.bg_rounded_muted,
+            )
         }
 
         binding.radiusMapView.radiusKm = selectedRadiusKm
@@ -111,14 +111,9 @@ class NotificationFragment : Fragment() {
     }
 
     private fun setupMessageInput() {
-        binding.etMessage.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) {
-                val count = s?.length ?: 0
-                binding.tvCharCount.text = "$count/40"
-                binding.tvPreviewMessage.text = s?.toString() ?: ""
-            }
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        binding.etMessage.addTextChangedListener(simpleTextWatcher { text ->
+            binding.tvCharCount.text = "${text.length}/40"
+            binding.tvPreviewMessage.text = text
         })
     }
 
@@ -146,20 +141,23 @@ class NotificationFragment : Fragment() {
     }
 
     private fun loadPhrases(): MutableList<String> {
-        val prefs = requireContext().getSharedPreferences("notification_phrases", android.content.Context.MODE_PRIVATE)
-        val saved = prefs.getStringSet("phrases", null)
-        return if (saved.isNullOrEmpty()) mutableListOf("마감 특가!", "오늘만 할인", "선착순!")
-        else saved.toMutableList()
+        val saved = phrasePrefs().getString("phrases", null)
+        return saved?.split("|")?.filter { it.isNotBlank() }?.toMutableList()
+            ?: mutableListOf("마감 특가!", "오늘만 할인", "선착순!")
     }
 
     private fun savePhrases(phrases: List<String>) {
-        requireContext().getSharedPreferences("notification_phrases", android.content.Context.MODE_PRIVATE)
-            .edit().putStringSet("phrases", phrases.toSet()).apply()
+        phrasePrefs().edit().putString("phrases", phrases.joinToString("|")).apply()
     }
 
+    private fun phrasePrefs() =
+        requireContext().getSharedPreferences("notification_phrases", android.content.Context.MODE_PRIVATE)
+
     private fun renderPhraseChips() {
-        binding.phraseChipsContainer.removeAllViews()
-        defaultPhrases.forEach { phrase ->
+        binding.phraseChipsContainer.renderChildren(
+            items = loadPhrases(),
+            emptyView = { View(requireContext()) },
+        ) { phrase ->
             val chip = TextView(requireContext()).apply {
                 text = phrase
                 textSize = 12f
@@ -183,7 +181,7 @@ class NotificationFragment : Fragment() {
                     }
                 }
             }
-            binding.phraseChipsContainer.addView(chip)
+            chip
         }
     }
 
@@ -191,17 +189,17 @@ class NotificationFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching {
                 val result = RetrofitClient.api.sendNotification(
-                    SendNotificationRequest(
-                        message = message,
-                        targetType = if (selectedTarget == "nearby") "NEARBY" else "REGULAR",
-                        radiusKm = if (selectedTarget == "nearby") selectedRadiusKm else null,
+                        SendNotificationRequest(
+                            message = message,
+                        targetType = selectedTarget.apiValue,
+                        radiusKm = if (selectedTarget == NotificationTarget.Nearby) selectedRadiusKm else null,
                     )
                 ).data
-                Toast.makeText(requireContext(), "${result?.recipientCount ?: 0}명에게 발송 완료!", Toast.LENGTH_LONG).show()
+                toast("${result?.recipientCount ?: 0}명에게 발송 완료!", Toast.LENGTH_LONG)
                 binding.etMessage.text?.clear()
                 loadHistory()
             }.onFailure {
-                Toast.makeText(requireContext(), "알림 발송에 실패했어요.", Toast.LENGTH_SHORT).show()
+                toast("알림 발송에 실패했어요.")
             }
         }
     }
@@ -217,16 +215,11 @@ class NotificationFragment : Fragment() {
     }
 
     private fun renderHistory(items: List<NotificationApiResponse>) {
-        binding.notificationHistoryContainer.removeAllViews()
-        if (items.isEmpty()) {
-            binding.notificationHistoryContainer.addView(historyText("아직 발송한 알림이 없어요"))
-            return
-        }
-        items.take(5).forEach { item ->
-            binding.notificationHistoryContainer.addView(
-                historyText("${item.message}\n${item.recipientCount}명 대상 · ${formatSentAt(item.sentAt)}")
-            )
-        }
+        binding.notificationHistoryContainer.renderChildren(
+            items = items.take(5),
+            emptyView = { historyText("아직 발송한 알림이 없어요") },
+            itemView = { item -> historyText("${item.message}\n${item.recipientCount}명 대상 · ${formatSentAt(item.sentAt)}") },
+        )
     }
 
     private fun historyText(text: String): TextView = TextView(requireContext()).apply {

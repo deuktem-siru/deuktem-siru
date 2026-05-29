@@ -7,21 +7,29 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.deuktemsiru_seller.MainActivity
 import com.example.deuktemsiru_seller.R
 import com.example.deuktemsiru_seller.data.SessionManager
 import com.example.deuktemsiru_seller.databinding.FragmentOrderBinding
 import com.example.deuktemsiru_seller.databinding.ItemOrderCompletedBinding
 import com.example.deuktemsiru_seller.databinding.ItemOrderNewBinding
 import com.example.deuktemsiru_seller.databinding.ItemOrderPreparingBinding
+import com.example.deuktemsiru_seller.network.OrderStatus
 import com.example.deuktemsiru_seller.network.OrderApiResponse
 import com.example.deuktemsiru_seller.network.RetrofitClient
 import com.example.deuktemsiru_seller.network.UpdateOrderStatusRequest
-import com.example.deuktemsiru_seller.ui.auth.LoginActivity
 import com.example.deuktemsiru_seller.util.LocalNotificationHelper
 import com.example.deuktemsiru_seller.ui.settings.NotificationSettingsActivity
+import com.example.deuktemsiru_seller.util.emptyTextView
+import com.example.deuktemsiru_seller.util.handleSellerAuthFailure
+import com.example.deuktemsiru_seller.util.renderChildren
+import com.example.deuktemsiru_seller.util.toast
+import com.example.deuktemsiru_seller.util.toWon
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
@@ -37,10 +45,7 @@ class OrderFragment : Fragment() {
 
     private companion object {
         const val TAG = "OrderFragment"
-        const val STATUS_NEW = "PENDING"
-        const val STATUS_CONFIRMED = "CONFIRMED"
-        const val STATUS_PICKED_UP = "PICKED_UP"
-        const val STATUS_CANCELLED = "CANCELLED"
+        const val ORDER_REFRESH_INTERVAL_MS = 30_000L
     }
 
     override fun onCreateView(
@@ -75,19 +80,53 @@ class OrderFragment : Fragment() {
         childFragmentManager.setFragmentResultListener("order_updated", viewLifecycleOwner) { _, bundle ->
             loadOrders(selectTabAfterLoad = bundle.getInt("next_tab", currentTab))
         }
+        startAutoRefresh()
     }
 
-    private fun loadOrders(selectTabAfterLoad: Int = currentTab) {
+    private fun loadOrders(selectTabAfterLoad: Int = currentTab, silent: Boolean = false) {
         if (!session.isLoggedIn()) return
         viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                allOrders = RetrofitClient.api.getOrders().data ?: emptyList()
-                updateTabCounts()
-                selectTab(selectTabAfterLoad)
-            } catch (e: Exception) {
-                if (handleAuthFailure(e)) return@launch
-                Toast.makeText(requireContext(), "주문 목록을 불러오지 못했어요.", Toast.LENGTH_SHORT).show()
+            refreshOrders(selectTabAfterLoad, silent)
+        }
+    }
+
+    private fun startAutoRefresh() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(ORDER_REFRESH_INTERVAL_MS)
+                    refreshOrders(selectTabAfterLoad = currentTab, silent = true)
+                }
             }
+        }
+    }
+
+    private suspend fun refreshOrders(selectTabAfterLoad: Int, silent: Boolean) {
+        try {
+            val newOrders = RetrofitClient.api.getOrders().data ?: emptyList()
+            val hasNewPendingOrders = hasNewPendingOrders(newOrders)
+            val shouldRefreshVisibleList = !silent || visibleOrderIdsChanged(newOrders)
+
+            allOrders = newOrders
+            updateTabCounts()
+            if (shouldRefreshVisibleList) {
+                selectTab(selectTabAfterLoad)
+            }
+            if (silent && hasNewPendingOrders) {
+                toast("새 주문이 도착했어요.")
+            }
+            (activity as? MainActivity)?.refreshOrderBadge()
+        } catch (e: Exception) {
+            if (handleSellerAuthFailure(e, session, "다시 로그인해주세요.")) return
+            if (e is HttpException && e.code() == 404) {
+                allOrders = emptyList()
+                updateTabCounts()
+                if (!silent) selectTab(selectTabAfterLoad)
+                (activity as? MainActivity)?.refreshOrderBadge()
+                return
+            }
+            Log.e(TAG, "Failed to load orders", e)
+            if (!silent) toast("주문 목록을 불러오지 못했어요.")
         }
     }
 
@@ -118,39 +157,39 @@ class OrderFragment : Fragment() {
 
     private fun showTab(index: Int) {
         when (index) {
-            0 -> showNewOrders(ordersByStatus(STATUS_NEW))
-            1 -> showConfirmedOrders(ordersByStatus(STATUS_CONFIRMED))
-            3 -> showCompletedOrders(ordersByStatus(STATUS_PICKED_UP, STATUS_CANCELLED))
+            0 -> showNewOrders(ordersByStatus(OrderStatus.Pending))
+            1 -> showConfirmedOrders(ordersByStatus(OrderStatus.Confirmed))
+            3 -> showCompletedOrders(ordersByStatus(OrderStatus.PickedUp, OrderStatus.Cancelled))
             // index 2 = tabPickup은 UI에서 숨김 처리되어 있으므로 아무것도 하지 않음
         }
     }
 
-    private fun ordersByStatus(vararg statuses: String): List<OrderApiResponse> =
-        allOrders.filter { order -> statuses.any { order.status.equals(it, ignoreCase = true) } }
+    private fun ordersByStatus(vararg statuses: OrderStatus): List<OrderApiResponse> =
+        allOrders.filter { order -> order.orderStatus in statuses }
 
     private fun updateTabCounts() {
-        binding.tabNew.text = getString(R.string.tab_new_order_count, ordersByStatus(STATUS_NEW).size)
-        binding.tabPreparing.text = getString(R.string.tab_preparing_count, ordersByStatus(STATUS_CONFIRMED).size)
-        binding.tabDone.text = getString(R.string.tab_completed_count, ordersByStatus(STATUS_PICKED_UP, STATUS_CANCELLED).size)
+        binding.tabNew.text = getString(R.string.tab_new_order_count, ordersByStatus(OrderStatus.Pending).size)
+        binding.tabPreparing.text = getString(R.string.tab_preparing_count, ordersByStatus(OrderStatus.Confirmed).size)
+        binding.tabDone.text = getString(R.string.tab_completed_count, ordersByStatus(OrderStatus.PickedUp, OrderStatus.Cancelled).size)
     }
 
     private fun showNewOrders(orders: List<OrderApiResponse>) {
         renderOrders(orders, "새로운 주문이 없어요") { order ->
             val itemBinding = ItemOrderNewBinding.inflate(layoutInflater, binding.orderListContainer, false)
-            itemBinding.tvOrderNumber.text = order.orderNumber ?: "#${order.id}"
+            itemBinding.tvOrderNumber.text = order.displayNumber()
             itemBinding.tvOrderTime.text = getString(R.string.just_arrived)
-            itemBinding.tvPickupTime.text = order.pickupTime ?: ""
-            itemBinding.tvMenuSummary.text = formatMenuSummary(order)
-            itemBinding.tvTotalAmount.text = formatPrice(order.totalAmount)
+            itemBinding.tvPickupTime.text = order.pickupTime.orEmpty()
+            itemBinding.tvMenuSummary.text = order.menuSummary()
+            itemBinding.tvTotalAmount.text = order.totalAmount.toWon()
             itemBinding.root.setOnClickListener { showDetail(order) }
             itemBinding.btnAccept.setOnClickListener {
                 setButtonsEnabled(listOf(itemBinding.btnAccept, itemBinding.btnReject), false)
-                updateStatus(order.id, STATUS_CONFIRMED, onSuccess = { updatedOrder ->
+                updateStatus(order.id, OrderStatus.Confirmed, onSuccess = { updatedOrder ->
                     replaceOrder(updatedOrder)
                     if (NotificationSettingsActivity.isEnabled(requireContext(), "new_order")) {
                         LocalNotificationHelper.show(requireContext(), "🛍️ 주문 수락됨", order.orderNumber ?: "")
                     }
-                    Toast.makeText(requireContext(), "${order.orderNumber ?: "주문"} 수락 완료", Toast.LENGTH_SHORT).show()
+                    toast("${order.orderNumber ?: "주문"} 수락 완료")
                     loadOrders(selectTabAfterLoad = 1)
                 }, onFailure = {
                     setButtonsEnabled(listOf(itemBinding.btnAccept, itemBinding.btnReject), true)
@@ -158,9 +197,9 @@ class OrderFragment : Fragment() {
             }
             itemBinding.btnReject.setOnClickListener {
                 setButtonsEnabled(listOf(itemBinding.btnAccept, itemBinding.btnReject), false)
-                updateStatus(order.id, STATUS_CANCELLED, onSuccess = { updatedOrder ->
+                updateStatus(order.id, OrderStatus.Cancelled, onSuccess = { updatedOrder ->
                     replaceOrder(updatedOrder)
-                    Toast.makeText(requireContext(), "${order.orderNumber ?: "주문"} 거절됨", Toast.LENGTH_SHORT).show()
+                    toast("${order.orderNumber ?: "주문"} 거절됨")
                     loadOrders()
                 }, onFailure = {
                     setButtonsEnabled(listOf(itemBinding.btnAccept, itemBinding.btnReject), true)
@@ -173,11 +212,11 @@ class OrderFragment : Fragment() {
     private fun showConfirmedOrders(orders: List<OrderApiResponse>) {
         renderOrders(orders, "준비중인 주문이 없어요") { order ->
             val itemBinding = ItemOrderPreparingBinding.inflate(layoutInflater, binding.orderListContainer, false)
-            itemBinding.tvOrderNumber.text = order.orderNumber ?: "#${order.id}"
+            itemBinding.tvOrderNumber.text = order.displayNumber()
             itemBinding.tvElapsedTime.text = elapsedLabel(order.createdAt)
-            itemBinding.tvPickupTime.text = order.pickupTime ?: ""
-            itemBinding.tvMenuSummary.text = formatMenuSummary(order)
-            itemBinding.tvTotalAmount.text = formatPrice(order.totalAmount)
+            itemBinding.tvPickupTime.text = order.pickupTime.orEmpty()
+            itemBinding.tvMenuSummary.text = order.menuSummary()
+            itemBinding.tvTotalAmount.text = order.totalAmount.toWon()
             itemBinding.root.setOnClickListener { showDetail(order) }
             // READY 상태 없음 → 픽업 준비 완료 버튼 숨김
             itemBinding.btnReady.visibility = View.GONE
@@ -188,10 +227,10 @@ class OrderFragment : Fragment() {
     private fun showCompletedOrders(orders: List<OrderApiResponse>) {
         renderOrders(orders, "완료된 주문이 없어요") { order ->
             val itemBinding = ItemOrderCompletedBinding.inflate(layoutInflater, binding.orderListContainer, false)
-            itemBinding.tvOrderNumber.text = order.orderNumber ?: "#${order.id}"
-            itemBinding.tvPickupTime.text = order.pickupTime ?: ""
-            itemBinding.tvMenuSummary.text = formatMenuSummary(order)
-            itemBinding.tvTotalAmount.text = formatPrice(order.totalAmount)
+            itemBinding.tvOrderNumber.text = order.displayNumber()
+            itemBinding.tvPickupTime.text = order.pickupTime.orEmpty()
+            itemBinding.tvMenuSummary.text = order.menuSummary()
+            itemBinding.tvTotalAmount.text = order.totalAmount.toWon()
             itemBinding.root.setOnClickListener { showDetail(order) }
             itemBinding.root
         }
@@ -202,17 +241,16 @@ class OrderFragment : Fragment() {
         emptyMessage: String,
         createItemView: (OrderApiResponse) -> View,
     ) {
-        binding.orderListContainer.removeAllViews()
-        if (orders.isEmpty()) {
-            binding.orderListContainer.addView(createEmptyView(emptyMessage))
-            return
-        }
-        orders.map(createItemView).forEach { binding.orderListContainer.addView(it) }
+        binding.orderListContainer.renderChildren(
+            items = orders,
+            emptyView = { createEmptyView(emptyMessage) },
+            itemView = createItemView,
+        )
     }
 
     private fun updateStatus(
         orderId: Long,
-        status: String,
+        status: OrderStatus,
         onSuccess: (OrderApiResponse) -> Unit,
         onFailure: () -> Unit,
     ) {
@@ -222,14 +260,15 @@ class OrderFragment : Fragment() {
             try {
                 val updatedOrder = RetrofitClient.api.updateOrderStatus(
                     orderId = orderId,
-                    req = UpdateOrderStatusRequest(status),
+                        req = UpdateOrderStatusRequest(status.apiValue),
                 ).data ?: return@launch
                 onSuccess(updatedOrder)
+                (activity as? MainActivity)?.refreshOrderBadge()
             } catch (e: Exception) {
-                if (handleAuthFailure(e)) return@launch
+                if (handleSellerAuthFailure(e, session, "다시 로그인해주세요.")) return@launch
                 onFailure()
-                Log.e(TAG, "Failed to update order status. orderId=$orderId status=$status", e)
-                Toast.makeText(requireContext(), statusUpdateErrorMessage(e), Toast.LENGTH_SHORT).show()
+                Log.e(TAG, "Failed to update order status. orderId=$orderId status=${status.apiValue}", e)
+                toast(statusUpdateErrorMessage(e))
                 // Intentionally reload the full order list on failure to restore consistent UI state.
                 loadOrders()
             } finally {
@@ -250,8 +289,29 @@ class OrderFragment : Fragment() {
         buttons.forEach { it.isEnabled = enabled }
     }
 
-    private fun formatMenuSummary(order: OrderApiResponse): String =
-        order.items.joinToString(", ") { item ->
+    private fun hasNewPendingOrders(newOrders: List<OrderApiResponse>): Boolean {
+        val previousPendingIds = allOrders.pendingOrderIds()
+        return newOrders.pendingOrderIds().any { it !in previousPendingIds }
+    }
+
+    private fun visibleOrderIdsChanged(newOrders: List<OrderApiResponse>): Boolean =
+        orderIdsForTab(currentTab, allOrders) != orderIdsForTab(currentTab, newOrders)
+
+    private fun orderIdsForTab(tabIndex: Int, orders: List<OrderApiResponse>): List<Long> =
+        when (tabIndex) {
+            0 -> orders.filter { it.orderStatus == OrderStatus.Pending }
+            1 -> orders.filter { it.orderStatus == OrderStatus.Confirmed }
+            3 -> orders.filter { it.orderStatus in setOf(OrderStatus.PickedUp, OrderStatus.Cancelled) }
+            else -> emptyList()
+        }.map { it.id }
+
+    private fun List<OrderApiResponse>.pendingOrderIds(): Set<Long> =
+        filter { it.orderStatus == OrderStatus.Pending }.map { it.id }.toSet()
+
+    private fun OrderApiResponse.displayNumber(): String = orderNumber ?: "#$id"
+
+    private fun OrderApiResponse.menuSummary(): String =
+        items.joinToString(", ") { item ->
             val emojiPart = item.emoji?.let { "$it " } ?: ""
             "$emojiPart${item.name} × ${item.quantity}"
         }
@@ -269,8 +329,6 @@ class OrderFragment : Fragment() {
         } catch (_: Exception) { "" }
     }
 
-    private fun formatPrice(amount: Int): String = "%,d원".format(amount)
-
     private fun statusUpdateErrorMessage(error: Exception): String {
         if (error !is HttpException) return "상태 업데이트에 실패했어요."
         val detail = error.response()?.errorBody()?.string()
@@ -279,31 +337,8 @@ class OrderFragment : Fragment() {
         else "상태 업데이트에 실패했어요. $detail"
     }
 
-    private fun handleAuthFailure(error: Exception): Boolean {
-        if (error !is HttpException || error.code() !in listOf(401, 403)) return false
-        session.clear()
-        Toast.makeText(requireContext(), "다시 로그인해주세요.", Toast.LENGTH_SHORT).show()
-        startActivity(
-            Intent(requireContext(), LoginActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            }
-        )
-        return true
-    }
-
     private fun createEmptyView(message: String): View {
-        val tv = android.widget.TextView(requireContext())
-        tv.text = message
-        tv.textSize = 14f
-        tv.setTextColor(requireContext().getColor(R.color.text_sub))
-        tv.gravity = android.view.Gravity.CENTER
-        val params = ViewGroup.MarginLayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        params.topMargin = (48 * resources.displayMetrics.density).toInt()
-        tv.layoutParams = params
-        return tv
+        return requireContext().emptyTextView(message, topMarginDp = 48, verticalPaddingDp = 0, centered = true)
     }
 
     override fun onDestroyView() {
