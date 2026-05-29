@@ -20,18 +20,16 @@
             android:paddingHorizontal="16dp"
             android:background="@color/white">
 
-            <Button
+            <ImageButton
                 android:id="@+id/btn_back"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:text="← 뒤로"
-                android:textSize="14sp"
-                android:textColor="@color/white"
-                android:background="@drawable/bg_button_primary"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:stateListAnimator="@null"
-                android:paddingHorizontal="12dp" />
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:src="@drawable/abc_ic_ab_back_material"
+                android:tint="@color/text"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:contentDescription="뒤로가기" />
 
             <TextView
                 android:layout_width="0dp"
@@ -108,13 +106,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
                 android:layout_marginTop="14dp"
-                android:background="@drawable/bg_button_outline"
+                android:background="@drawable/bg_button_outline_orange"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:stateListAnimator="@null"
                 android:text="📷  QR 코드 스캔"
-                android:textColor="@color/text"
-                android:textSize="14sp" />
+                android:textColor="@color/primary"
+                android:textSize="15sp"
+                android:fontFamily="sans-serif-medium" />
 
             <!-- 확인 결과 텍스트 -->
             <TextView
@@ -205,8 +204,6 @@
                 android:background="@drawable/bg_card_white"
                 android:padding="16dp"
                 android:layout_marginTop="16dp"
-                android:clickable="true"
-                android:focusable="true"
                 android:visibility="gone">
 
                 <TextView
@@ -267,15 +264,6 @@
                         android:fontFamily="sans-serif-medium" />
 
                 </LinearLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="탭하여 상품 관리로 이동 →"
-                    android:textSize="12sp"
-                    android:textColor="@color/text_muted"
-                    android:gravity="end" />
 
             </LinearLayout>
 
