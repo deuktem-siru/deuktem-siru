@@ -33,6 +33,7 @@ class OrderFragment : Fragment() {
     private var currentTab = 0
     private var allOrders: List<OrderApiResponse> = emptyList()
     private lateinit var session: SessionManager
+    private var isPending = false
 
     private companion object {
         const val TAG = "OrderFragment"
@@ -78,9 +79,9 @@ class OrderFragment : Fragment() {
 
     private fun loadOrders(selectTabAfterLoad: Int = currentTab) {
         if (!session.isLoggedIn()) return
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                allOrders = RetrofitClient.api.getOrders().data?.orders ?: emptyList()
+                allOrders = RetrofitClient.api.getOrders().data ?: emptyList()
                 updateTabCounts()
                 selectTab(selectTabAfterLoad)
             } catch (e: Exception) {
@@ -119,21 +120,18 @@ class OrderFragment : Fragment() {
         when (index) {
             0 -> showNewOrders(ordersByStatus(STATUS_NEW))
             1 -> showConfirmedOrders(ordersByStatus(STATUS_CONFIRMED))
-            3 -> showCompletedOrders(ordersByStatuses(STATUS_PICKED_UP, STATUS_CANCELLED))
-            else -> showNewOrders(ordersByStatus(STATUS_NEW))
+            3 -> showCompletedOrders(ordersByStatus(STATUS_PICKED_UP, STATUS_CANCELLED))
+            // index 2 = tabPickup은 UI에서 숨김 처리되어 있으므로 아무것도 하지 않음
         }
     }
 
-    private fun ordersByStatus(status: String): List<OrderApiResponse> =
-        allOrders.filter { it.status.equals(status, ignoreCase = true) }
-
-    private fun ordersByStatuses(vararg statuses: String): List<OrderApiResponse> =
+    private fun ordersByStatus(vararg statuses: String): List<OrderApiResponse> =
         allOrders.filter { order -> statuses.any { order.status.equals(it, ignoreCase = true) } }
 
     private fun updateTabCounts() {
         binding.tabNew.text = getString(R.string.tab_new_order_count, ordersByStatus(STATUS_NEW).size)
         binding.tabPreparing.text = getString(R.string.tab_preparing_count, ordersByStatus(STATUS_CONFIRMED).size)
-        binding.tabDone.text = getString(R.string.tab_completed_count, ordersByStatuses(STATUS_PICKED_UP, STATUS_CANCELLED).size)
+        binding.tabDone.text = getString(R.string.tab_completed_count, ordersByStatus(STATUS_PICKED_UP, STATUS_CANCELLED).size)
     }
 
     private fun showNewOrders(orders: List<OrderApiResponse>) {
@@ -176,7 +174,7 @@ class OrderFragment : Fragment() {
         renderOrders(orders, "준비중인 주문이 없어요") { order ->
             val itemBinding = ItemOrderPreparingBinding.inflate(layoutInflater, binding.orderListContainer, false)
             itemBinding.tvOrderNumber.text = order.orderNumber ?: "#${order.id}"
-            itemBinding.tvElapsedTime.text = ""
+            itemBinding.tvElapsedTime.text = elapsedLabel(order.createdAt)
             itemBinding.tvPickupTime.text = order.pickupTime ?: ""
             itemBinding.tvMenuSummary.text = formatMenuSummary(order)
             itemBinding.tvTotalAmount.text = formatPrice(order.totalAmount)
@@ -218,7 +216,9 @@ class OrderFragment : Fragment() {
         onSuccess: (OrderApiResponse) -> Unit,
         onFailure: () -> Unit,
     ) {
-        lifecycleScope.launch {
+        if (isPending) return
+        isPending = true
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val updatedOrder = RetrofitClient.api.updateOrderStatus(
                     orderId = orderId,
@@ -230,7 +230,10 @@ class OrderFragment : Fragment() {
                 onFailure()
                 Log.e(TAG, "Failed to update order status. orderId=$orderId status=$status", e)
                 Toast.makeText(requireContext(), statusUpdateErrorMessage(e), Toast.LENGTH_SHORT).show()
+                // Intentionally reload the full order list on failure to restore consistent UI state.
                 loadOrders()
+            } finally {
+                isPending = false
             }
         }
     }
@@ -253,12 +256,25 @@ class OrderFragment : Fragment() {
             "$emojiPart${item.name} × ${item.quantity}"
         }
 
+    private fun elapsedLabel(createdAt: String): String {
+        return try {
+            val created = runCatching { java.time.OffsetDateTime.parse(createdAt) }
+                .getOrElse { java.time.LocalDateTime.parse(createdAt).atOffset(java.time.OffsetDateTime.now().offset) }
+            val minutes = java.time.Duration.between(created, java.time.OffsetDateTime.now()).toMinutes()
+            when {
+                minutes < 1 -> "방금 전"
+                minutes < 60 -> "${minutes}분 경과"
+                else -> "${minutes / 60}시간 ${minutes % 60}분 경과"
+            }
+        } catch (_: Exception) { "" }
+    }
+
     private fun formatPrice(amount: Int): String = "%,d원".format(amount)
 
     private fun statusUpdateErrorMessage(error: Exception): String {
         if (error !is HttpException) return "상태 업데이트에 실패했어요."
         val detail = error.response()?.errorBody()?.string()
-            ?.let { Regex(""""message"\s*:\s*"([^"]+)"""").find(it)?.groupValues?.get(1) }
+            ?.let { Regex(""""message"\s*:\s*"([^"]+)"""").find(it)?.groupValues?.getOrNull(1) ?: "오류가 발생했습니다" }
         return if (detail.isNullOrBlank()) "상태 업데이트에 실패했어요. (${error.code()})"
         else "상태 업데이트에 실패했어요. $detail"
     }

@@ -25,7 +25,7 @@ interface ApiService {
 
     // ── 판매 상품 ──────────────────────────────────────────────
     @GET("api/v1/sellers/products")
-    suspend fun getSaleItems(): ApiResponse<ProductListData>
+    suspend fun getSaleItems(): ApiResponse<List<SaleItemApiResponse>>
 
     @POST("api/v1/sellers/products")
     suspend fun createSaleItem(@Body req: SaleItemCreateRequest): ApiResponse<SaleItemApiResponse>
@@ -40,6 +40,8 @@ interface ApiService {
         @Part("pickupStart") pickupStart: RequestBody,
         @Part("pickupEnd") pickupEnd: RequestBody,
         @Part("availableDate") availableDate: RequestBody,
+        @Part("menuItemId") menuItemId: RequestBody?,
+        @Part("madeAt") madeAt: RequestBody?,
         @Part("allergenInfo") allergenInfo: RequestBody?,
         @Part images: List<MultipartBody.Part>?,
     ): ApiResponse<SaleItemApiResponse>
@@ -48,6 +50,12 @@ interface ApiService {
     suspend fun updateSaleStatus(
         @Path("productId") id: Long,
         @Body req: UpdateSaleStatusRequest,
+    ): ApiResponse<SaleItemApiResponse>
+
+    @PATCH("api/v1/sellers/products/{productId}")
+    suspend fun updateSaleItem(
+        @Path("productId") id: Long,
+        @Body req: UpdateSaleItemRequest,
     ): ApiResponse<SaleItemApiResponse>
 
     @DELETE("api/v1/sellers/products/{productId}")
@@ -64,12 +72,9 @@ interface ApiService {
     @POST("api/v1/sellers/menu-items")
     suspend fun addMenuWithImage(
         @Part("name") name: RequestBody,
-        @Part("emoji") emoji: RequestBody,
         @Part("originalPrice") originalPrice: RequestBody,
-        @Part("discountRate") discountRate: RequestBody,
-        @Part("quantity") quantity: RequestBody,
-        @Part("pickupTimeSlot") pickupTimeSlot: RequestBody,
-        @Part("allergyInfo") allergyInfo: RequestBody?,
+        @Part("description") description: RequestBody?,
+        @Part("allergenInfo") allergenInfo: RequestBody?,
         @Part image: MultipartBody.Part?,
     ): ApiResponse<MenuItemApiResponse>
 
@@ -84,7 +89,7 @@ interface ApiService {
 
     // ── 주문 ──────────────────────────────────────────────────
     @GET("api/v1/sellers/orders")
-    suspend fun getOrders(): ApiResponse<OrderListData>
+    suspend fun getOrders(): ApiResponse<List<OrderApiResponse>>
 
     @PATCH("api/v1/sellers/orders/{orderId}/status")
     suspend fun updateOrderStatus(
@@ -109,11 +114,21 @@ interface ApiService {
     suspend fun updateStore(@Body req: UpdateStoreRequest): ApiResponse<StoreApiResponse>
 
     // ── 알림 ──────────────────────────────────────────────────
-    @POST("api/v1/seller/notifications")
+    @POST("api/v1/sellers/notifications")
     suspend fun sendNotification(@Body req: SendNotificationRequest): ApiResponse<NotificationApiResponse>
 
-    @GET("api/v1/seller/notifications")
+    @GET("api/v1/sellers/notifications")
     suspend fun getNotifications(): ApiResponse<List<NotificationApiResponse>>
+
+    // ── 정산 ──────────────────────────────────────────────────
+    @GET("api/v1/sellers/settlements")
+    suspend fun getSettlements(
+        @Query("year") year: Int,
+        @Query("month") month: Int,
+    ): ApiResponse<SettlementListResponse>
+
+    @POST("api/v1/sellers/settlements/withdrawals")
+    suspend fun requestWithdrawal(@Body req: SettlementWithdrawRequest): ApiResponse<SettlementItem>
 
     // ── 매출 ──────────────────────────────────────────────────
     @GET("api/v1/sellers/sales/summary")

@@ -30,6 +30,7 @@
             android:focusable="true" />
 
         <TextView
+            android:id="@+id/tv_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -53,6 +54,7 @@
 
     <!-- Progress Bar -->
     <LinearLayout
+        android:id="@+id/progress_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -122,6 +124,7 @@
             android:textColor="@color/white"
             android:fontFamily="sans-serif-medium"
             android:background="@drawable/bg_button_primary"
+            android:backgroundTint="@null"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:stateListAnimator="@null" />

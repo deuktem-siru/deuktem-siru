@@ -1,6 +1,7 @@
 package com.example.deuktemsiru_seller.network
 
 import com.google.gson.annotations.SerializedName
+import java.io.Serializable
 
 // ── 공통 응답 래퍼 ────────────────────────────────────────────
 data class ApiResponse<T>(
@@ -17,6 +18,7 @@ data class KakaoLoginRequest(
 
 data class DebugLoginRequest(
     val role: String = "SELLER",
+    val email: String? = null,
 )
 
 data class TokenRefreshRequest(val refreshToken: String)
@@ -59,7 +61,7 @@ data class SaleItemApiResponse(
     val pickupStart: String? = null,
     val pickupEnd: String? = null,
     val pickupTimeSlot: String? = null,
-) {
+) : Serializable {
     val displayPickupTime: String
         get() = pickupTimeSlot
             ?: if (pickupStart != null && pickupEnd != null) "$pickupStart~$pickupEnd"
@@ -67,10 +69,6 @@ data class SaleItemApiResponse(
 }
 
 // 상품 목록 래퍼 (GET /sellers/products → data.products)
-data class ProductListData(
-    val products: List<SaleItemApiResponse> = emptyList(),
-)
-
 data class SaleItemCreateRequest(
     val menuItemId: Long? = null,
     val name: String,
@@ -85,12 +83,17 @@ data class SaleItemCreateRequest(
 )
 
 data class UpdateSaleStatusRequest(val status: String)
+data class UpdateSaleItemRequest(
+    val originalPrice: Int? = null,
+    val discountPrice: Int? = null,
+    val quantityRemaining: Int? = null,
+)
 
 // ── 메뉴 ──────────────────────────────────────────────────────
 data class MenuItemApiResponse(
-    val id: Long,
+    @SerializedName("menuItemId") val id: Long,
     val name: String,
-    val emoji: String,
+    val emoji: String = "🍽️",
     val imageUrl: String? = null,
     val originalPrice: Int,
 )
@@ -100,7 +103,7 @@ data class MenuItemRequest(
     val emoji: String,
     val originalPrice: Int,
     val costPrice: Int? = null,
-    val allergyInfo: String? = null,
+    @SerializedName("allergenInfo") val allergyInfo: String? = null,
 )
 
 data class MenuItemUpdateRequest(
@@ -116,7 +119,7 @@ data class OrderItemApiResponse(
     val emoji: String? = null,
     val quantity: Int,
     @SerializedName("unitPrice") val price: Int,
-)
+) : Serializable
 
 data class OrderApiResponse(
     @SerializedName("orderId") val id: Long,
@@ -125,18 +128,14 @@ data class OrderApiResponse(
     val storeName: String? = null,
     val customerName: String? = null,
     val status: String,
-    val pickupCode: String,
+    val pickupCode: String? = null,
     val pickupTime: String? = null,
     @SerializedName("totalPrice") val totalAmount: Int,
-    val createdAt: String,
+    val createdAt: String = "",
     val items: List<OrderItemApiResponse>,
-)
+) : Serializable
 
 // 주문 목록 래퍼 (GET /sellers/orders → data.orders)
-data class OrderListData(
-    val orders: List<OrderApiResponse> = emptyList(),
-)
-
 data class UpdateOrderStatusRequest(val status: String)
 
 data class ConfirmPickupRequest(val pickupCode: String)
@@ -146,8 +145,8 @@ data class StoreApiResponse(
     // 명세서 v2 필드
     val storeId: Long? = null,
     val name: String,
-    val isActive: Int? = null,
-    val isVerified: Int? = null,
+    val isActive: Boolean? = null,
+    val isVerified: Boolean? = null,
     val todayProductCount: Int? = null,
     val pendingOrderCount: Int? = null,
     val ratingAvg: Float? = null,
@@ -171,7 +170,11 @@ data class UpdateStoreRequest(
 )
 
 // ── 알림 ──────────────────────────────────────────────────────
-data class SendNotificationRequest(val message: String)
+data class SendNotificationRequest(
+    val message: String,
+    val targetType: String = "REGULAR",
+    val radiusKm: Int? = null,
+)
 
 data class NotificationApiResponse(
     val id: Long,
@@ -186,9 +189,9 @@ data class NotificationApiResponse(
 data class DailySales(val date: String, val amount: Int)
 
 data class TopMenu(
-    @SerializedName("productName") val name: String,
+    @SerializedName(value = "productName", alternate = ["name"]) val name: String,
     val emoji: String? = null,
-    @SerializedName("soldCount") val count: Int,
+    @SerializedName(value = "soldCount", alternate = ["count"]) val count: Int,
 )
 
 data class SalesApiResponse(
@@ -197,4 +200,24 @@ data class SalesApiResponse(
     @SerializedName("chartData") val salesData: List<DailySales> = emptyList(),
     @SerializedName("topProducts") val topMenus: List<TopMenu> = emptyList(),
     val carbonSavedKg: Float? = null,
+)
+
+data class SettlementItem(
+    val settlementId: Long,
+    val periodStart: String,
+    val periodEnd: String,
+    val totalSales: Int,
+    val platformFee: Int,
+    val settlementAmount: Int,
+    val status: String,
+    val settledAt: String?,
+)
+
+data class SettlementListResponse(
+    val settlements: List<SettlementItem> = emptyList(),
+)
+
+data class SettlementWithdrawRequest(
+    val year: Int,
+    val month: Int,
 )

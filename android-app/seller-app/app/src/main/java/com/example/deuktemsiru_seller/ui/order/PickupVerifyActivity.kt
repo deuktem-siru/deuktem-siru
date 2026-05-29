@@ -11,21 +11,22 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import com.example.deuktemsiru_seller.MainActivity
 import com.example.deuktemsiru_seller.data.SessionManager
 import com.example.deuktemsiru_seller.databinding.ActivityPickupVerifyBinding
+import com.example.deuktemsiru_seller.network.ConfirmPickupRequest
 import com.example.deuktemsiru_seller.network.OrderApiResponse
 import com.example.deuktemsiru_seller.network.RetrofitClient
-import com.example.deuktemsiru_seller.network.UpdateOrderStatusRequest
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class PickupVerifyActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPickupVerifyBinding
     private lateinit var session: SessionManager
     private var currentOrderId: Long? = null
+    private var currentPickupCode: String? = null
 
     private val cameraPermission = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -36,8 +37,9 @@ class PickupVerifyActivity : AppCompatActivity() {
     private val qrLauncher = registerForActivityResult(ScanContract()) { result ->
         val code = result.contents
         if (!code.isNullOrBlank()) {
-            binding.etPickupCode.setText(code)
-            verifyCode(code)
+            val normalizedCode = code.toPickupCode()
+            binding.etPickupCode.setText(normalizedCode)
+            verifyCode(normalizedCode)
         }
     }
 
@@ -53,11 +55,12 @@ class PickupVerifyActivity : AppCompatActivity() {
         session = SessionManager(this)
         binding.btnBack.setOnClickListener { finish() }
         binding.btnVerify.setOnClickListener {
-            val code = binding.etPickupCode.text?.toString()?.trim().orEmpty()
+            val code = binding.etPickupCode.text?.toString().orEmpty().toPickupCode()
             if (code.isBlank()) {
                 showStatus("픽업 코드를 입력해주세요", success = false)
                 return@setOnClickListener
             }
+            binding.etPickupCode.setText(code)
             verifyCode(code)
         }
         binding.btnScanQr.setOnClickListener {
@@ -93,6 +96,7 @@ class PickupVerifyActivity : AppCompatActivity() {
                 val order = response.data
                 if (order != null) {
                     currentOrderId = order.id
+                    currentPickupCode = code
                     showStatus("✓ 확인되었습니다", success = true)
                     populateResultCard(order)
                     binding.cardResult.visibility = View.VISIBLE
@@ -107,6 +111,9 @@ class PickupVerifyActivity : AppCompatActivity() {
         }
     }
 
+    private fun String.toPickupCode(): String =
+        trim().uppercase(Locale.ROOT)
+
     private fun populateResultCard(order: OrderApiResponse) {
         binding.tvResultTitle.text = "주문 확인됨"
         binding.tvResultTitle.setTextColor(getColor(android.R.color.holo_green_dark))
@@ -117,14 +124,16 @@ class PickupVerifyActivity : AppCompatActivity() {
     }
 
     private fun completePickup(orderId: Long) {
+        val code = currentPickupCode ?: run { showStatus("픽업 코드를 확인해주세요", success = false); return }
         lifecycleScope.launch {
             try {
                 val completedOrder = RetrofitClient.api
-                    .updateOrderStatus(orderId, UpdateOrderStatusRequest("COMPLETED"))
+                    .confirmPickup(orderId, ConfirmPickupRequest(code))
                     .data
                 binding.cardResult.visibility = View.GONE
                 binding.etPickupCode.setText("")
                 currentOrderId = null
+                currentPickupCode = null
 
                 if (completedOrder != null) {
                     showCompletedCard(completedOrder)

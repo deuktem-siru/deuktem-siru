@@ -109,7 +109,7 @@ object MockApiService : ApiService {
     ))
 
     // ── 판매 상품 ─────────────────────────────────────────────────
-    override suspend fun getSaleItems() = ApiResponse(200, "ok", ProductListData(saleItems.toList()))
+    override suspend fun getSaleItems() = ApiResponse(200, "ok", saleItems.toList())
 
     override suspend fun createSaleItem(req: SaleItemCreateRequest): ApiResponse<SaleItemApiResponse> {
         val newId = (saleItems.maxOfOrNull { it.id } ?: 0L) + 1L
@@ -134,7 +134,8 @@ object MockApiService : ApiService {
     override suspend fun createSaleItemWithImage(
         name: RequestBody, discountPrice: RequestBody, originalPrice: RequestBody,
         quantityTotal: RequestBody, pickupStart: RequestBody, pickupEnd: RequestBody,
-        availableDate: RequestBody, allergenInfo: RequestBody?, images: List<MultipartBody.Part>?,
+        availableDate: RequestBody, menuItemId: RequestBody?, madeAt: RequestBody?,
+        allergenInfo: RequestBody?, images: List<MultipartBody.Part>?,
     ): ApiResponse<SaleItemApiResponse> = ApiResponse(400, "not supported in mock", null)
 
     override suspend fun updateSaleStatus(id: Long, req: UpdateSaleStatusRequest): ApiResponse<SaleItemApiResponse> {
@@ -144,9 +145,20 @@ object MockApiService : ApiService {
         return ApiResponse(200, "ok", saleItems[idx])
     }
 
+    override suspend fun updateSaleItem(id: Long, req: UpdateSaleItemRequest): ApiResponse<SaleItemApiResponse> {
+        val idx = saleItems.indexOfFirst { it.id == id }
+        if (idx < 0) return ApiResponse(404, "not found", null)
+        saleItems[idx] = saleItems[idx].copy(
+            originalPrice = req.originalPrice ?: saleItems[idx].originalPrice,
+            discountedPrice = req.discountPrice ?: saleItems[idx].discountedPrice,
+            remainingItems = req.quantityRemaining ?: saleItems[idx].remainingItems,
+        )
+        return ApiResponse(200, "ok", saleItems[idx])
+    }
+
     override suspend fun cancelSaleItem(id: Long): ApiResponse<Unit> {
         val idx = saleItems.indexOfFirst { it.id == id }
-        if (idx >= 0) saleItems[idx] = saleItems[idx].copy(status = "CANCELLED")
+        if (idx >= 0) saleItems[idx] = saleItems[idx].copy(status = "EXPIRED")
         return ApiResponse(200, "ok", Unit)
     }
 
@@ -165,9 +177,11 @@ object MockApiService : ApiService {
     }
 
     override suspend fun addMenuWithImage(
-        name: RequestBody, emoji: RequestBody, originalPrice: RequestBody,
-        discountRate: RequestBody, quantity: RequestBody, pickupTimeSlot: RequestBody,
-        allergyInfo: RequestBody?, image: MultipartBody.Part?,
+        name: RequestBody,
+        originalPrice: RequestBody,
+        description: RequestBody?,
+        allergenInfo: RequestBody?,
+        image: MultipartBody.Part?,
     ): ApiResponse<MenuItemApiResponse> = ApiResponse(400, "not supported in mock", null)
 
     override suspend fun updateMenu(menuItemId: Long, req: MenuItemUpdateRequest): ApiResponse<MenuItemApiResponse> {
@@ -186,7 +200,7 @@ object MockApiService : ApiService {
     }
 
     // ── 주문 ─────────────────────────────────────────────────────
-    override suspend fun getOrders() = ApiResponse(200, "ok", OrderListData(orders.toList()))
+    override suspend fun getOrders() = ApiResponse(200, "ok", orders.toList())
 
     override suspend fun updateOrderStatus(orderId: Long, req: UpdateOrderStatusRequest): ApiResponse<OrderApiResponse> {
         val idx = orders.indexOfFirst { it.id == orderId }
@@ -226,7 +240,7 @@ object MockApiService : ApiService {
             storeId = 1L,
             storeName = "남산 베이커리",
             message = req.message,
-            sentAt = "2024-05-15T21:00:00",
+            sentAt = java.time.LocalDateTime.now().toString().substring(0, 19),
             recipientCount = 35,
         )
         notifications.add(0, notif)
@@ -234,6 +248,35 @@ object MockApiService : ApiService {
     }
 
     override suspend fun getNotifications() = ApiResponse(200, "ok", notifications.toList())
+
+    override suspend fun getSettlements(year: Int, month: Int): ApiResponse<SettlementListResponse> {
+        val total = orders.filter { it.status == "PICKED_UP" || it.status == "COMPLETED" }.sumOf { it.totalAmount }
+        val fee = (total * 0.03).toInt()
+        return ApiResponse(
+            200,
+            "ok",
+            SettlementListResponse(
+                listOf(
+                    SettlementItem(
+                        settlementId = 0,
+                        periodStart = "%04d-%02d-01".format(year, month),
+                        periodEnd = "%04d-%02d-%02d".format(year, month, java.time.YearMonth.of(year, month).lengthOfMonth()),
+                        totalSales = total,
+                        platformFee = fee,
+                        settlementAmount = total - fee,
+                        status = "PENDING",
+                        settledAt = null,
+                    )
+                )
+            )
+        )
+    }
+
+    override suspend fun requestWithdrawal(req: SettlementWithdrawRequest): ApiResponse<SettlementItem> {
+        val item = getSettlements(req.year, req.month).data?.settlements?.firstOrNull()
+            ?: SettlementItem(0, "${req.year}-${req.month}-01", "${req.year}-${req.month}-${java.time.YearMonth.of(req.year, req.month).lengthOfMonth()}", 0, 0, 0, "PENDING", null)
+        return ApiResponse(200, "ok", item)
+    }
 
     // ── 매출 ─────────────────────────────────────────────────────
     override suspend fun getSales(period: String, date: String?): ApiResponse<SalesApiResponse> {
