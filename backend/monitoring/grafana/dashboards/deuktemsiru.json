@@ -306,6 +306,92 @@
       ],
       "title": "CPU 사용률",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 39
+      },
+      "id": 30,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "pluginVersion": "11.1.0",
+      "targets": [
+        {
+          "expr": "((sum by (uri) (rate(http_server_requests_seconds_count{method=\"POST\",uri=~\"/api/v1/orders|/api/v1/sellers/settlements/withdrawals\",status=~\"5..\"}[5m])) or 0 * sum by (uri) (rate(http_server_requests_seconds_count{method=\"POST\",uri=~\"/api/v1/orders|/api/v1/sellers/settlements/withdrawals\"}[5m]))) / (sum by (uri) (rate(http_server_requests_seconds_count{method=\"POST\",uri=~\"/api/v1/orders|/api/v1/sellers/settlements/withdrawals\"}[5m])) > 0))",
+          "legendFormat": "{{uri}}"
+        }
+      ],
+      "title": "주문·출금 신청 서버 오류율 (5분)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 39
+      },
+      "id": 31,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "pluginVersion": "11.1.0",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{method=\"POST\",uri=~\"/api/v1/orders|/api/v1/sellers/settlements/withdrawals\"}[5m])))",
+          "legendFormat": "{{uri}}"
+        }
+      ],
+      "title": "주문·출금 신청 처리 시간 p95 (5분)",
+      "type": "timeseries"
     }
   ],
   "refresh": "30s",

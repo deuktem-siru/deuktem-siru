@@ -1,0 +1,15 @@
+**
+!shared/build.gradle.kts
+!shared/settings.gradle.kts
+!shared/gradle/**
+!shared/src/**
+!backend/gradlew
+!backend/*.gradle.kts
+!backend/gradle/**
+!backend/src/main/**
+**/application-local.*
+**/application-secret.*
+**/*.env
+**/*.pem
+**/*.jks
+**/google-services.json
