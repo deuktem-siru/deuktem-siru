@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,6 +69,7 @@ import com.google.android.gms.maps.MapView
 import kotlinx.coroutines.delay
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StoreListCard(
     store: Store,
@@ -95,27 +98,24 @@ fun StoreListCard(
             }
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = store.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = palette.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = store.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow(
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     SiruStatusBadge(
                         text = categoryToDisplay(store.category),
                         backgroundColor = palette.background,
                         contentColor = palette.textSub,
                     )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Star,
@@ -148,45 +148,6 @@ fun StoreListCard(
                         fontWeight = FontWeight.Medium,
                     )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (store.discountRate > 0) {
-                            Text(
-                                text = "${store.discountRate}%",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = palette.primary,
-                            )
-                        }
-                        Text(
-                            text = store.discountedPrice.formatPrice(),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.text,
-                        )
-                        if (store.originalPrice > store.discountedPrice) {
-                            Text(
-                                text = store.originalPrice.formatPrice(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted,
-                                textDecoration = TextDecoration.LineThrough,
-                            )
-                        }
-                    }
-                    SiruStatusBadge(
-                        text = if (store.remainingItems in 1..3) "마지막 ${store.remainingItems}개" else "${store.remainingItems}개 남음",
-                        backgroundColor = palette.primaryLight,
-                        contentColor = palette.primaryDark,
-                    )
-                }
             }
             IconButton(onClick = onWishlistClick) {
                 Icon(
@@ -195,6 +156,41 @@ fun StoreListCard(
                     tint = if (store.isWishlisted) palette.dangerFixed else palette.textMuted,
                 )
             }
+        }
+        Spacer(Modifier.height(14.dp))
+        FlowRow(
+            itemVerticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (store.discountRate > 0) {
+                Text(
+                    text = "${store.discountRate}%",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = palette.primary,
+                )
+            }
+            Text(
+                text = store.discountedPrice.formatPrice(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = palette.text,
+            )
+            if (store.originalPrice > store.discountedPrice) {
+                Text(
+                    text = store.originalPrice.formatPrice(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textMuted,
+                    textDecoration = TextDecoration.LineThrough,
+                )
+            }
+            SiruStatusBadge(
+                text = if (store.remainingItems in 1..3) "마지막 ${store.remainingItems}개" else "${store.remainingItems}개 남음",
+                backgroundColor = palette.primaryLight,
+                contentColor = palette.primaryDark,
+            )
         }
     }
 }

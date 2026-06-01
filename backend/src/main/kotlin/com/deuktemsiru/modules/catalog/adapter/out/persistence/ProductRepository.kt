@@ -12,6 +12,9 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 
 interface ProductRepository : JpaRepository<Product, Long> {
+    @Query("select coalesce(sum(p.quantityTotal), 0) from Product p where p.store = :store and p.availableDate >= :start and p.availableDate < :endExclusive")
+    fun listedQuantity(@Param("store") store: Store, @Param("start") start: LocalDate, @Param("endExclusive") endExclusive: LocalDate): Long
+
     fun findByStore(store: Store): List<Product>
     fun findByStoreAndAvailableDateOrderByCreatedAtDesc(store: Store, date: LocalDate): List<Product>
     fun findByStoreInAndAvailableDateAndStatusAndQuantityRemainingGreaterThan(

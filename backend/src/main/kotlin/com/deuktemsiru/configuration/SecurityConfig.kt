@@ -53,7 +53,6 @@ class SecurityConfig(
                 )
                 if (devEndpointsEnabled) {
                     publicMatchers += "/api/v1/auth/debug/login"
-                    publicMatchers += "/actuator/prometheus"
                 }
                 auth.requestMatchers(*publicMatchers.toTypedArray()).permitAll()
                     .requestMatchers("/api/v1/sellers/**").hasRole("SELLER")

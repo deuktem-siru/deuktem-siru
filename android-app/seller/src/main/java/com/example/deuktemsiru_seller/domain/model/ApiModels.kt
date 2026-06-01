@@ -193,6 +193,11 @@ data class TopMenu(
 )
 
 data class SalesApiResponse(
+    val buyerCount: Int? = null,
+    val repeatBuyerCount: Int? = null,
+    val hourlyUnits: List<Long>? = null,
+    val listedQuantity: Long? = null,
+    val pickedUpQuantity: Long? = null,
     @SerializedName("totalAmount")
     val todaySales: Int = 0,
     @SerializedName("totalOrders")

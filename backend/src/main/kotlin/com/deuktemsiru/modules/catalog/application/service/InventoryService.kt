@@ -21,6 +21,9 @@ class InventoryService(
     private val products: ProductRepository,
     private val wishlists: WishlistRepository,
 ) : Inventory, AvailableProducts, StoreAudience {
+    override fun listedQuantity(store: Store, start: LocalDate, endExclusive: LocalDate) =
+        products.listedQuantity(store, start, endExclusive)
+
     override fun availableCount(store: Store, date: LocalDate) =
         products.countByStoreAndAvailableDateAndStatus(store, date, ProductStatus.AVAILABLE)
 

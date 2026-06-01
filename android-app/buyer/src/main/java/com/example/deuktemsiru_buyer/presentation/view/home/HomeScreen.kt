@@ -120,10 +120,10 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = "득템시루",
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.displaySmall,
                         color = palette.primary,
                     )
                     Text(
@@ -133,11 +133,11 @@ fun HomeScreen(
                     )
                 }
                 Box {
-                    IconButton(onClick = onCartClick) {
+                    IconButton(onClick = onCartClick, modifier = Modifier.background(palette.primaryLight, CircleShape)) {
                         Icon(
                             imageVector = Icons.Default.ShoppingCart,
                             contentDescription = "장바구니",
-                            tint = palette.text,
+                            tint = palette.primaryDark,
                         )
                     }
                     if (cartCount > 0) {

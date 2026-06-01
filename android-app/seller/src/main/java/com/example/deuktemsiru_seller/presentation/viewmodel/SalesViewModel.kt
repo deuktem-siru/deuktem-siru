@@ -41,7 +41,7 @@ class SalesViewModel(private val sales: SalesModel) : ViewModel() {
     }
     suspend fun refresh() {
         val selection = _state.value
-        _state.value = selection.copy(loading = true, error = null)
+        _state.value = selection.copy(loading = true, error = null, summary = null)
         try {
             val summary = sales.load(selection.period, selection.offset)
             _state.value = _state.value.copy(summary = summary, loading = false)

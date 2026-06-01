@@ -13,10 +13,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.deuktemsiru.common.R
 
 @Immutable
 data class SiruPalette(
@@ -65,15 +67,15 @@ private val LightSiruPalette = SiruPalette(
     warningLight = Color(0xFFFFF3E0),
     danger = Color(0xFFD32F3D),
     dangerLight = Color(0xFFFFDAD4),
-    background = Color(0xFFF2F4F6),
+    background = Color(0xFFFAF6F0),
     card = Color(0xFFFFFFFF),
     text = Color(0xFF191F28),
     textSub = Color(0xFF333D4B),
     textMuted = Color(0xFF596579),
-    border = Color(0xFFD8DFE7),
-    borderLight = Color(0xFFE7ECF2),
+    border = Color(0xFFE1D5C9),
+    borderLight = Color(0xFFEFE5D9),
     navSurfaceTop = Color(0xFFFFFFFF),
-    navSurfaceBottom = Color(0xFFF9FAFC),
+    navSurfaceBottom = Color(0xFFFFF9F2),
     navEdge = Color(0xFFFFFFFF),
 )
 
@@ -117,14 +119,14 @@ private val LightColorScheme = lightColorScheme(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD4),
     onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF2F4F6),
+    background = Color(0xFFFAF6F0),
     onBackground = Color(0xFF191F28),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF191F28),
-    surfaceVariant = Color(0xFFF2F4F6),
+    surfaceVariant = Color(0xFFFAF6F0),
     onSurfaceVariant = Color(0xFF596579),
     outline = Color(0xFF6B6B6B),
-    outlineVariant = Color(0xFFE7ECF2),
+    outlineVariant = Color(0xFFEFE5D9),
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -160,69 +162,81 @@ val SiruShapes = Shapes(
     large = RoundedCornerShape(28.dp),
 )
 
+private val defaultType = Typography()
+private val NanumSquareNeo = FontFamily(
+    Font(R.font.nanum_square_neo_regular, FontWeight.Normal),
+    Font(R.font.nanum_square_neo_bold, FontWeight.Bold),
+    Font(R.font.nanum_square_neo_extra_bold, FontWeight.ExtraBold),
+)
+
 val SiruTypography = Typography(
+    displayLarge = defaultType.displayLarge.copy(fontFamily = NanumSquareNeo),
+    displayMedium = defaultType.displayMedium.copy(fontFamily = NanumSquareNeo),
+    headlineLarge = defaultType.headlineLarge.copy(fontFamily = NanumSquareNeo),
+    headlineMedium = defaultType.headlineMedium.copy(fontFamily = NanumSquareNeo),
+    titleSmall = defaultType.titleSmall.copy(fontFamily = NanumSquareNeo),
     displaySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 36.sp,
         letterSpacing = (-0.3).sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.2).sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.1).sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.1).sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp,
         letterSpacing = (-0.1).sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = (-0.1).sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 18.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NanumSquareNeo,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,

@@ -8,9 +8,11 @@
 
 ### 핵심 기능
 
-구매자는 할인 상품을 주문하고, 판매자는 주문 승인부터 픽업 확인까지 처리합니다.
+- 구매자는 지도에서 마감 할인 상품을 찾고 장바구니에 담아 모의 결제합니다.
+- 판매자는 가격과 재고를 관리하고 주문을 승인합니다.
+- 매장에서 구매자의 코드나 QR로 픽업을 확인한 뒤 판매자는 매출을 조회하고 정산을 신청합니다.
 
-![핵심 기능](assets/key-features.svg)
+[상세 요구사항](docs/features/requirements.md)
 
 ### 주요 화면
 
@@ -22,7 +24,7 @@ Android 앱은 Kotlin, Jetpack Compose(Material 3), Navigation Compose와 Retrof
 
 ### 아키텍처
 
-두 Android 앱은 공통 모듈(`common`)·공유 모듈(`shared/`)와 9개 업무 모듈로 구성된 하나의 백엔드를 공유합니다. [기술 구조](docs/architecture/overview.md) · [데이터 모델](docs/architecture/data-model.md) · [구조도](assets/architecture.svg)
+구매자와 판매자 Android 앱은 공통 모듈과 하나의 Spring Boot API를 공유합니다. [기술 구조](docs/architecture/overview.md) · [데이터 모델](docs/architecture/data-model.md)
 
 ## 시작하기
 

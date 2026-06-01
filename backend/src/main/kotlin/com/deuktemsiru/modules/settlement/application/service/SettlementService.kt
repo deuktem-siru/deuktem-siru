@@ -14,6 +14,7 @@ import com.deuktemsiru.modules.store.domain.Store
 import com.deuktemsiru.modules.store.api.Stores
 import java.time.Clock
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -107,7 +108,9 @@ class SettlementService(
             "이미 처리된 정산입니다. (현재 ${settlement.status})"
         }
         settlement.status = status
-        settlement.settledAt = if (status == SettlementStatus.COMPLETED) clock.nowDateTime() else null
+        settlement.settledAt = if (status == SettlementStatus.COMPLETED) {
+            clock.nowDateTime().truncatedTo(ChronoUnit.MICROS)
+        } else null
         return SettlementItem.from(settlement)
     }
 }

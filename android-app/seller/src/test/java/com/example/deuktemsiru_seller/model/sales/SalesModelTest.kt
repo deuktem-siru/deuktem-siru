@@ -10,9 +10,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SalesModelTest {
+    @Test fun closingPriceAndRepeatCustomers() {
+        assertEquals(5500, suggestedPrice(10000, 5500, 30, 3))
+        assertEquals(8000, suggestedPrice(10000, 1, 30, 1))
+        assertNull(suggestedPrice(10000, 1, 0, 3))
+        assertEquals(50.0, periodSummary(SalesApiResponse(buyerCount = 2, repeatBuyerCount = 1), 0).repeatPercent!!, 0.01)
+    }
+
     @Test fun `daily totals include sales after midnight's first bucket`() = kotlinx.coroutines.runBlocking {
         val response = com.example.deuktemsiru_seller.domain.model.ApiResponse(200, "OK",
-            SalesApiResponse(todaySales = 7900, todayOrderCount = 1,
+            SalesApiResponse(listedQuantity = 8L, pickedUpQuantity = 2L, todaySales = 7900, todayOrderCount = 1,
                 salesData = listOf(DailySales("0시", 0), DailySales("22시", 7900))))
         val api = java.lang.reflect.Proxy.newProxyInstance(
             javaClass.classLoader,
@@ -23,6 +30,9 @@ class SalesModelTest {
         } as com.example.deuktemsiru_seller.data.remote.ApiService
         val summary = SalesModel({ api }) { 5L }.load(SalesPeriod.Day, 0, LocalDate.of(2026, 11, 11))!!
         assertEquals(7900, summary.total)
+        assertEquals(25.0, summary.sellThrough!!, 0.0)
+        assertEquals(7563L, summary.extraProfit(300, 200))
+        assertNull(periodSummary(SalesApiResponse(listedQuantity = 0, pickedUpQuantity = 0), 0).sellThrough)
         assertEquals(listOf(7900, 7900, 7900), summary.entries.map { it.amount })
     }
 

@@ -54,9 +54,9 @@ UNIT
 sudo systemctl daemon-reload && sudo systemctl enable deuktemsiru
 ```
 
-필요 시 `/etc/deuktemsiru.env`에 `APP_FCM_ENABLED=true`, `GOOGLE_APPLICATION_CREDENTIALS=<JSON 경로>`, `APP_ADMIN_TOKEN=<32자 이상 랜덤 문자열>`(미설정 시 `/api/v1/admin/**` 401), `OTEL_EXPORTER_OTLP_ENDPOINT=http://<OTEL_COLLECTOR>:4318`(미설정 시 OTLP 내보내기 비활성)을 추가한다.
+필요 시 `/etc/deuktemsiru.env`에 `APP_FCM_ENABLED=true`, `GOOGLE_APPLICATION_CREDENTIALS=<JSON 경로>`, `APP_ADMIN_TOKEN=<32자 이상 랜덤 문자열>`(미설정 시 `/api/v1/admin/**` 401), `OTEL_EXPORTER_OTLP_ENDPOINT=http://<OPENOBSERVE_HOST>:5080/api/default`, `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20<BASE64_CREDENTIAL>`, `OTEL_METRICS_EXPORT_ENABLED=true`(미설정 시 OTLP 내보내기 비활성, 로그는 `OTEL_LOGS_EXPORT_ENABLED=true`로 선택 활성화)를 추가한다.
 
-[Grafana 대시보드](../../backend/monitoring/grafana/dashboards/deuktemsiru.json)에서 주문·출금 신청별 5분간 HTTP 5xx 비율과 p95 처리 시간을 확인한다.
+OpenObserve UI(`http://127.0.0.1:5080`)에서 트레이스·로그와 `MetricsConfig` 비즈니스 게이지(`deuktemsiru.orders.total`, `deuktemsiru.stores.total`, `deuktemsiru.members.total`), 주문·출금 신청별 HTTP 5xx 비율과 지연 시간을 확인한다.
 
 ## 수동 배포
 

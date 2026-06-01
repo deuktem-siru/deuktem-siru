@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -268,15 +270,15 @@ fun SiruCategoryChipRow(
             val selected = category == selectedCategory
             Surface(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .clickable { onSelect(category) },
-                shape = RoundedCornerShape(999.dp),
+                    .clip(CircleShape)
+                    .selectable(selected, role = Role.RadioButton) { onSelect(category) },
+                shape = CircleShape,
                 color = if (selected) palette.primaryFixed else palette.card,
                 border = if (selected) null else BorderStroke(1.dp, palette.borderLight),
             ) {
                 Text(
                     text = category,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     color = if (selected) Color.White else palette.text,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -373,7 +375,7 @@ fun SiruFloatingNavBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(74.dp)
+                .heightIn(min = 74.dp)
                 .shadow(elevation = 4.dp, shape = pillShape, clip = false)
                 .clip(pillShape)
                 .background(
@@ -392,15 +394,20 @@ fun SiruFloatingNavBar(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(24.dp))
-                        .clickable { onSelect(item) }
-                        .padding(vertical = 8.dp),
+                        .selectable(selected, role = Role.Tab) { onSelect(item) }
+                        .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Box {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 48.dp, height = 30.dp)
+                            .background(if (selected) palette.primaryLight else Color.Transparent, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             imageVector = item.icon,
-                            contentDescription = item.label,
+                            contentDescription = null,
                             tint = if (selected) palette.primary else palette.textMuted,
                             modifier = Modifier.size(24.dp),
                         )

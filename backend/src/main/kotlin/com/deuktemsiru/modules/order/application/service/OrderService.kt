@@ -219,9 +219,17 @@ class OrderService(
                 it, OrderStatus.PICKED_UP, start.atStartOfDay(), endExclusive.atStartOfDay(),
             )
         }.orEmpty()
+        val buyers = periodOrders.groupingBy { it.consumer.memberId }.eachCount()
+        val hourly = MutableList(24) { 0L }
+        for (order in periodOrders) hourly[order.createdAt.hour] += order.items.sumOf { it.quantity.toLong() }
         return SalesResponse(
+            buyerCount = buyers.size,
+            repeatBuyerCount = buyers.values.count { it >= 2 },
+            hourlyUnits = hourly,
             totalAmount = periodOrders.sumOf { it.totalPrice },
             totalOrders = periodOrders.size,
+            listedQuantity = store?.let { inventory.listedQuantity(it, start, endExclusive) } ?: 0L,
+            pickedUpQuantity = hourly.sum(),
             chartData = salesPeriod.chartData(targetDate, periodOrders),
             topProducts = topProductCounts(periodOrders).map { (name, count) ->
                 TopProduct(productName = name, soldCount = count)

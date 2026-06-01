@@ -144,6 +144,11 @@ data class DailySales(val date: String, val amount: Int)
 data class TopProduct(val productName: String, val soldCount: Int)
 
 data class SalesResponse(
+    val buyerCount: Int,
+    val repeatBuyerCount: Int,
+    val hourlyUnits: List<Long>,
+    val listedQuantity: Long,
+    val pickedUpQuantity: Long,
     val totalAmount: Int,
     val totalOrders: Int,
     val chartData: List<DailySales>,

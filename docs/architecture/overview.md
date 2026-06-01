@@ -4,6 +4,16 @@
 
 ## 아키텍처와 경계
 
+```mermaid
+flowchart LR
+    B[구매자 앱] --> API[Spring Boot API]
+    S[판매자 앱] --> API
+    API --> DB[(PostgreSQL)]
+    API --> IMG[상품 이미지 저장소]
+    API --> K[Kakao 로그인]
+    API -.-> F[FCM 알림]
+```
+
 API·DB·앱 ID·저장소 키를 유지하며 백엔드(`com.deuktemsiru`)는 모듈러 모놀리스, Android는 MVVM·클린 아키텍처로 패키지를 분리한다.
 
 ### 주문 계산 코어
@@ -45,7 +55,7 @@ API·DB·앱 ID·저장소 키를 유지하며 백엔드(`com.deuktemsiru`)는 �
 ## 소스 구조
 
 - **공유 모듈**(`shared/`, 순수 Kotlin/JVM·Java 11 타깃): 할인·상태 전이·정산 수수료·픽업 슬롯 정책과 JUnit 5 단위 테스트를 제공한다.
-- **백엔드**(`backend/`, Kotlin 2.2·JDK 21 Virtual Threads·Spring Boot 4.2.1·JPA·PostgreSQL 18.7): Flyway B5·V1~V6, Actuator·Prometheus·Grafana·OpenTelemetry(W3C `traceparent` 전파 및 `OTEL_EXPORTER_OTLP_ENDPOINT` 기반 옵트인 OTLP)를 사용하며 FCM은 `APP_FCM_ENABLED=true`로 활성화한다.
+- **백엔드**(`backend/`, Kotlin 2.2·JDK 21 Virtual Threads·Spring Boot 4.2.1·JPA·PostgreSQL 18.7): Flyway B5·V1~V6, Actuator·OpenTelemetry(W3C `traceparent` 전파 및 `OTEL_EXPORTER_OTLP_ENDPOINT` 기반 옵트인 OTLP → OpenObserve)를 사용하며 FCM은 `APP_FCM_ENABLED=true`로 활성화한다.
 - **Android**(`android-app/`, minSdk 29, Jetpack Compose + Material 3 + Navigation Compose): 구매자 `buyer`(단일 `MainActivity`·Google Maps `AndroidView`·ZXing QR), 판매자 `seller`(단일 `MainActivity`·Compose Canvas 차트·ZXing 스캐너 `AndroidView`·mock 유지), 공통 라이브러리 `common`(Material 3 테마·플로팅 내비게이션·인증·카카오·암호화 저장소·푸시)으로 구성한다.
 - **계약·변경**: [데이터 모델](data-model.md)과 [배포 가이드](../operations/deploy.md)를 따른다. API 변경 시 백엔드, 두 앱(`ApiService.kt`·`ApiModels.kt`·`common`), 그리고 [OpenAPI 스냅샷](../api/openapi.json)을 함께 갱신한다.
 

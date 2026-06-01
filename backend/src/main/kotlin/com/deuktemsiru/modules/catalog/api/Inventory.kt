@@ -14,6 +14,7 @@ interface LockedProduct {
 }
 
 interface Inventory {
+    fun listedQuantity(store: Store, start: LocalDate, endExclusive: LocalDate): Long
     fun lockProducts(productIds: List<Long>): Map<Long, LockedProduct>
     fun restore(quantities: List<Pair<Long, Int>>)
 }

@@ -102,7 +102,7 @@ class ModuleTransactionTest @Autowired constructor(
         val store = stores.findByOwner(seller).get()
         val product = products.findByStore(store).first { it.status == ProductStatus.AVAILABLE }
         val previousOrders = accounts.getStats(buyer).totalOrders
-        cart.addToCart(buyer, product.productId, 1)
+        cart.addToCart(buyer, product.productId, 2)
         val item = cart.getCart(buyer).items.single()
         val order = orders.createOrder(buyer, CreateOrderRequest(listOf(OrderItemRequest(item.productId, item.quantity))))
         orders.updateOrderStatus(seller.memberId, order.orderId, UpdateOrderStatusRequest(OrderStatus.CONFIRMED))
@@ -117,6 +117,12 @@ class ModuleTransactionTest @Autowired constructor(
         assertEquals(0, dashboard.getStore(seller.memberId).reviewCount)
 
         val date = LocalDateTime.parse(pickedUp.createdAt)
+        val sales = orders.getSalesStats(seller.memberId, targetDate = date.toLocalDate())
+        assertEquals(2L, sales.pickedUpQuantity)
+        assertEquals(2L, sales.hourlyUnits[date.hour])
+        assertEquals(1, sales.buyerCount)
+        assertEquals(0, sales.repeatBuyerCount)
+        assertEquals(products.findByStore(store).filter { it.availableDate == date.toLocalDate() }.sumOf { it.quantityTotal.toLong() }, sales.listedQuantity)
         val rejected = settlements.requestWithdrawal(seller.memberId, date.year, date.monthValue)
         settlements.updateSettlementStatus(rejected.settlementId, SettlementStatus.REJECTED)
         val request = settlements.requestWithdrawal(seller.memberId, date.year, date.monthValue)

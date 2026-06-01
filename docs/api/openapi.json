@@ -2178,6 +2178,10 @@
       },
       "SalesResponse" : {
         "properties" : {
+          "buyerCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "carbonSavedKg" : {
             "format" : "double",
             "type" : "number"
@@ -2187,6 +2191,25 @@
               "$ref" : "#/components/schemas/DailySales"
             },
             "type" : "array"
+          },
+          "hourlyUnits" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "listedQuantity" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pickedUpQuantity" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "repeatBuyerCount" : {
+            "format" : "int32",
+            "type" : "integer"
           },
           "topProducts" : {
             "items" : {
@@ -2204,8 +2227,13 @@
           }
         },
         "required" : [
+          "buyerCount",
           "carbonSavedKg",
           "chartData",
+          "hourlyUnits",
+          "listedQuantity",
+          "pickedUpQuantity",
+          "repeatBuyerCount",
           "topProducts",
           "totalAmount",
           "totalOrders"

@@ -24,6 +24,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.example.deuktemsiru_seller.domain.sales.suggestedPrice
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -254,6 +257,7 @@ fun ProductScreen(
     }
 
     editingItem?.let { item ->
+        var floor by remember(item.id) { mutableStateOf("") }
         var priceText by remember(item.id) { mutableStateOf(item.discountedPrice.toString()) }
         var qtyText by remember(item.id) { mutableStateOf(item.remainingItems.toString()) }
         var priceError by remember(item.id) { mutableStateOf<String?>(null) }
@@ -264,7 +268,7 @@ fun ProductScreen(
             onDismissRequest = { if (!saving) editingItem = null },
             title = { Text("상품 수정") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = priceText,
                         onValueChange = { priceText = it; priceError = null },
@@ -283,6 +287,27 @@ fun ProductScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                     )
+                    val end = item.pickupEnd?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }
+                    if (end != null) {
+                        OutlinedTextField(floor, { if (it.length <= 10 && it.all { c -> c in '0'..'9' }) floor = it },
+                            label = { Text("최저 판매가 (원, 선택)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        val zone = java.time.ZoneId.of("Asia/Seoul")
+                        var now by remember { mutableStateOf(java.time.LocalTime.now(zone)) }
+                        androidx.compose.runtime.LaunchedEffect(item.id) {
+                            while (true) {
+                                kotlinx.coroutines.delay((60L - now.second) * 1000)
+                                now = java.time.LocalTime.now(zone)
+                            }
+                        }
+                        val minutes = end.toSecondOfDay() / 60 - now.toSecondOfDay() / 60
+                        val price = suggestedPrice(item.originalPrice, floor.toIntOrNull() ?: 1, minutes, qtyText.toIntOrNull() ?: 0)
+                        if (price != null && price < item.discountedPrice) {
+                            TextButton(enabled = !saving, onClick = { priceText = price.toString(); priceError = null }) {
+                                Text("마감 ${minutes}분 전 · 권장가 ${price.toWon()} 적용")
+                            }
+                        }
+                    }
                     Text("픽업시간: ${item.displayPickupTime}", style = MaterialTheme.typography.bodySmall, color = palette.textSub)
                 }
             },
@@ -292,6 +317,10 @@ fun ProductScreen(
                     onClick = {
                         val newPrice = priceText.toIntOrNull()
                         val newQty = qtyText.toIntOrNull()
+                        if (floor.isNotEmpty() && (floor.toIntOrNull() ?: 0) !in 1..(newPrice ?: 0)) {
+                            priceError = "최저가는 1원 이상, 할인가 이하여야 해요."
+                            return@TextButton
+                        }
                         if (newPrice == null || !CommerceCore.validPrice(item.originalPrice, newPrice)) {
                             priceError = "정가보다 낮은 1원 이상의 가격을 입력해 주세요."
                             return@TextButton

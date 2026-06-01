@@ -40,11 +40,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.deuktemsiru.common.R as CommonR
 import com.deuktemsiru.common.ui.SiruPalette
 import com.deuktemsiru.common.ui.SiruTheme
 import com.example.deuktemsiru_seller.domain.model.OrderStatus
@@ -254,6 +256,8 @@ fun SalesBarChart(
 ) {
     val palette = SiruTheme.palette
     val density = LocalDensity.current
+    val bold = LocalResources.current.getFont(CommonR.font.nanum_square_neo_bold)
+    val regular = LocalResources.current.getFont(CommonR.font.nanum_square_neo_regular)
     Canvas(modifier = modifier.fillMaxWidth().height(180.dp)) {
         if (entries.isEmpty()) return@Canvas
         val labelTextSizePx = with(density) { 11.sp.toPx() }
@@ -285,7 +289,7 @@ fun SalesBarChart(
                 cornerRadius = CornerRadius(cornerPx, cornerPx),
             )
             labelPaint.color = (if (entry.highlighted) palette.primary else palette.textMuted).toArgb()
-            labelPaint.isFakeBoldText = entry.highlighted
+            labelPaint.typeface = if (entry.highlighted) bold else regular
             drawContext.canvas.nativeCanvas.drawText(
                 entry.label,
                 centerX,
@@ -304,6 +308,7 @@ fun SalesPieChart(
     val palette = SiruTheme.palette
     val colors = palette.chartColors
     if (slices.isEmpty()) return
+    val bold = LocalResources.current.getFont(CommonR.font.nanum_square_neo_bold)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -319,7 +324,7 @@ fun SalesPieChart(
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.WHITE
                 textAlign = Paint.Align.CENTER
-                isFakeBoldText = true
+                typeface = bold
                 textSize = radius * 0.24f
             }
             slices.forEachIndexed { i, (_, value) ->
@@ -363,6 +368,7 @@ fun RadiusMapCanvas(
 ) {
     val palette = SiruTheme.palette
     val density = LocalDensity.current
+    val bold = LocalResources.current.getFont(CommonR.font.nanum_square_neo_bold)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -404,7 +410,7 @@ fun RadiusMapCanvas(
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = palette.success.toArgb()
             textAlign = Paint.Align.CENTER
-            isFakeBoldText = true
+            typeface = bold
             textSize = with(density) { 12.sp.toPx() }
         }
         drawContext.canvas.nativeCanvas.drawText("${radiusKm}km", cx + radiusPx * 0.65f, cy - 6f, labelPaint)
@@ -412,7 +418,7 @@ fun RadiusMapCanvas(
         val storePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = palette.text.toArgb()
             textAlign = Paint.Align.CENTER
-            isFakeBoldText = true
+            typeface = bold
             textSize = with(density) { 11.sp.toPx() }
         }
         drawContext.canvas.nativeCanvas.drawText(storeName, cx, cy - pinR * 1.8f, storePaint)

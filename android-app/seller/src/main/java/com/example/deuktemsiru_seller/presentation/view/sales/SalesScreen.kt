@@ -1,6 +1,11 @@
 package com.example.deuktemsiru_seller.presentation.view.sales
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.example.deuktemsiru_seller.data.remote.RetrofitClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +61,20 @@ import com.example.deuktemsiru_seller.util.toast
 import retrofit2.HttpException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+
+@Composable
+private fun ProfitInput(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { input ->
+            if (input.length <= 15 && input.all { it in '0'..'9' }) onChange(input)
+        },
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        singleLine = true,
+    )
+}
 
 @Composable
 fun SalesScreen(
@@ -88,7 +108,8 @@ fun SalesScreen(
         SalesPeriod.Month -> "${targetDate.year}년 ${targetDate.monthValue}월"
         SalesPeriod.Week -> {
             val fmt = DateTimeFormatter.ofPattern("MM.dd")
-            "${targetDate.minusDays(6).format(fmt)} – ${targetDate.format(fmt)}"
+            val monday = targetDate.with(java.time.DayOfWeek.MONDAY)
+            "${monday.format(fmt)} – ${monday.plusDays(6).format(fmt)}"
         }
     }
 
@@ -96,6 +117,7 @@ fun SalesScreen(
     val topMenus = summary?.topMenus.orEmpty()
     val amounts = summary?.entries?.map { it.amount }.orEmpty()
     val insightText = when {
+        summary == null -> if (state.loading) "매출을 불러오고 있어요." else "매출을 확인할 수 없어요."
         amounts.all { it == 0 } -> "💡 아직 판매 데이터가 없어요. 첫 번째 메뉴를 등록해보세요!"
         topMenus.isNotEmpty() -> "💡 ${topMenus.first().name}이(가) 가장 잘 팔려요. 재고를 충분히 준비해보세요!"
         else -> "💡 꾸준한 할인 메뉴 등록이 단골 고객을 만들어요!"
@@ -163,7 +185,7 @@ fun SalesScreen(
             Text(state.period.title, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = (summary?.total ?: 0).toWon(),
+                    text = summary?.total?.toWon() ?: "—",
                     style = MaterialTheme.typography.displaySmall,
                     color = palette.text,
                 )
@@ -175,15 +197,82 @@ fun SalesScreen(
             SalesBarChart(entries = summary?.entries.orEmpty())
         }
 
-        SiruCard(modifier = Modifier.fillMaxWidth()) {
-            Text("환경 기여", style = MaterialTheme.typography.titleMedium, color = palette.text)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("절감 폐기 ${summary?.orderCount ?: 0}개", style = MaterialTheme.typography.bodyLarge, color = palette.siruGreen, fontWeight = FontWeight.SemiBold)
-                Text("탄소 ${(summary?.carbonSavedKg ?: 0f).toInt()}kg 절감", style = MaterialTheme.typography.bodyLarge, color = palette.siruGreen, fontWeight = FontWeight.SemiBold)
+        if (summary != null) {
+            SiruCard(modifier = Modifier.fillMaxWidth()) {
+                val rate = summary.sellThrough?.let { "%.1f%%".format(it) } ?: "—"
+                Text("재고 소진율  $rate", style = MaterialTheme.typography.titleMedium, color = palette.text)
+                Text("픽업 ${summary.orderCount}건 · ${summary.pickedUpQuantity ?: "—"}개 / 등록 ${summary.listedQuantity ?: "—"}개",
+                    color = palette.textMuted)
+                Text("기간 내 재구매율  ${summary.repeatPercent?.let { "%.1f%%".format(it) } ?: "—"}")
+                var details by remember(summary) { mutableStateOf(false) }
+                TextButton(onClick = { details = !details }) {
+                    Text(if (details) "분석 접기" else "시간별 판매 · 폐기 절감 · 플랫폼 손익 보기")
+                }
+                if (details) {
+                    val units = summary.pickedUpQuantity ?: 0L
+                    if (units > 0) {
+                        Text("픽업 수량 비중 · 주문 시각 기준")
+                        summary.hourlyUnits.forEachIndexed { hour, count ->
+                            if (count > 0) Text("${hour}시  ${count}개  %.1f%%".format(count * 100.0 / units))
+                        }
+                        val prefs = remember { context.getSharedPreferences("waste", 0) }
+                        val key = "${RetrofitClient.memberId}.${state.period}.${when (state.period) {
+                            SalesPeriod.Day -> targetDate
+                            SalesPeriod.Week -> targetDate.with(java.time.DayOfWeek.MONDAY)
+                            SalesPeriod.Month -> targetDate.withDayOfMonth(1)
+                        }}"
+                        var confirmed by remember(key) { mutableStateOf(prefs.getString("$key.units", "").orEmpty()) }
+                        var grams by remember(key) { mutableStateOf(prefs.getString("$key.grams", "").orEmpty()) }
+                        var carbon by remember(key) { mutableStateOf(prefs.getString("$key.carbon", "").orEmpty()) }
+                        Text("폐기 분석 입력은 이 기간에만 기기 저장 · 일·주·월 간 합산 없음")
+                        ProfitInput("폐기 예정이었던 픽업 수량(개)", confirmed) {
+                            confirmed = it
+                            if (it.isEmpty() || it.toLong() <= units) prefs.edit().putString("$key.units", it).apply()
+                        }
+                        ProfitInput("평균 중량(g/개)", grams) {
+                            grams = it
+                            prefs.edit().putString("$key.grams", it).apply()
+                        }
+                        ProfitInput("추정 배출계수(gCO₂e/kg)", carbon) {
+                            carbon = it
+                            prefs.edit().putString("$key.carbon", it).apply()
+                        }
+                        val count = confirmed.toLongOrNull()
+                        if (count != null && count > units) Text("픽업 수량 이하로 입력하세요.")
+                        else if (count != null && grams.isNotEmpty()) {
+                            val kg = count * grams.toDouble() / 1000
+                            Text("추정 폐기 절감 %.3f kg".format(kg))
+                            carbon.toDoubleOrNull()?.let { Text("추정 탄소 절감 %.3f kgCO₂e".format(kg * it / 1000)) }
+                        }
+                    }
+                    Text("플랫폼 손익 모의 계산 · 이 매장 기준")
+                    var subscription by remember { mutableStateOf("") }
+                    var partner by remember { mutableStateOf("") }
+                    var expense by remember { mutableStateOf("") }
+                    ProfitInput("기간 구독료(원)", subscription) { subscription = it }
+                    ProfitInput("지역 제휴 수입(원)", partner) { partner = it }
+                    ProfitInput("결제·운영 비용 합계(원)", expense) { expense = it }
+                    val net = summary.estimatedFee.toLong() + (subscription.toLongOrNull() ?: 0) +
+                        (partner.toLongOrNull() ?: 0) - (expense.toLongOrNull() ?: 0)
+                    Text("수수료 포함 예상 손익 %,d원".format(net))
+                    if (summary.orderCount > 0) Text("주문당 %,d원".format(net / summary.orderCount))
+                    Text("손익 모의 입력은 저장되지 않으며 실제 청구·지급은 없어요.")
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("추가 이익 계산", style = MaterialTheme.typography.titleMedium, color = palette.text)
+                Text("추정 수수료(3%) ${summary.estimatedFee.toWon()} · 월 정산과 다를 수 있어요.",
+                    style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                var cost by remember(periodRangeLabel) { mutableStateOf("") }
+                var saved by remember(periodRangeLabel) { mutableStateOf("") }
+                ProfitInput("추가 비용 합계(포장 등, 원)", cost) { cost = it }
+                var lost by remember(periodRangeLabel) { mutableStateOf("") }
+                ProfitInput("정상 판매 기회비용(원)", lost) { lost = it }
+                ProfitInput("폐기 비용 절감 합계(원)", saved) { saved = it }
+                Spacer(Modifier.height(8.dp))
+                val profit = summary.extraProfit((cost.toLongOrNull() ?: 0L) + (lost.toLongOrNull() ?: 0L), saved.toLongOrNull() ?: 0L)
+                Text("예상 추가 이익  ${"%,d".format(profit)}원", style = MaterialTheme.typography.titleMedium, color = palette.text)
+                Text("픽업 매출 − 수수료 − 추가 비용 − 기회비용 + 절감액\n빈칸은 0원이며 입력값은 저장되지 않아요.",
+                    style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
             }
         }
 

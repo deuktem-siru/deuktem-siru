@@ -294,7 +294,8 @@ object MockApiService : ApiService {
             else -> weeklyBase
         }
 
-        val topMenus = listOf(
+        val hasSales = salesData.any { it.amount > 0 }
+        val topMenus = if (!hasSales) emptyList() else listOf(
             TopMenu("크루아상", "🥐", 42),
             TopMenu("소금빵", "🍞", 31),
             TopMenu("시나몬롤", "🌀", 24),
@@ -303,8 +304,13 @@ object MockApiService : ApiService {
         return ApiResponse(
             200, "ok",
             SalesApiResponse(
-                todaySales = 18000,
-                todayOrderCount = orders.count { it.orderStatus == OrderStatus.PickedUp },
+                todaySales = salesData.sumOf { it.amount },
+                listedQuantity = 120L,
+                pickedUpQuantity = topMenus.sumOf { it.count.toLong() },
+                buyerCount = if (hasSales) 30 else 0,
+                repeatBuyerCount = if (hasSales) 8 else 0,
+                hourlyUnits = List(24) { hour -> topMenus.getOrNull(hour - 17)?.count?.toLong() ?: 0L },
+                todayOrderCount = if (hasSales) 40 else 0,
                 salesData = salesData,
                 topMenus = topMenus,
             ),

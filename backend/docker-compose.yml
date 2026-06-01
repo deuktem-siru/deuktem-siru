@@ -22,6 +22,10 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-deuktemsiru}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       APP_JWT_SECRET: ${APP_JWT_SECRET}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_METRICS_EXPORT_ENABLED: ${OTEL_METRICS_EXPORT_ENABLED:-false}
+      OTEL_LOGS_EXPORT_ENABLED: ${OTEL_LOGS_EXPORT_ENABLED:-false}
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -29,45 +33,30 @@ services:
     networks:
       - backend
 
-  prometheus:
-    image: prom/prometheus:v3.16.0
+  openobserve:
+    image: public.ecr.aws/zinclabs/openobserve:v1.3.0
     ports:
-      - "9090:9090"
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.path=/prometheus"
-      - "--storage.tsdb.retention.time=30d"
-      - "--web.enable-lifecycle"
-    depends_on:
-      - app
-    networks:
-      - backend
-
-  grafana:
-    image: grafana/grafana:11.1.0
-    ports:
-      - "3000:3000"
+      - "127.0.0.1:5080:5080"
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
-      GF_USERS_ALLOW_SIGN_UP: "false"
+      ZO_HTTP_PORT: "5080"
+      ZO_DATA_DIR: /data
+      ZO_TELEMETRY: "false"
+      ZO_ROOT_USER_EMAIL: ${OPENOBSERVE_USER:-admin@deuktemsiru.local}
+      ZO_ROOT_USER_PASSWORD: ${OPENOBSERVE_PASSWORD:?OPENOBSERVE_PASSWORD is required}
     volumes:
-      - grafana_data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-    depends_on:
-      - prometheus
+      - openobserve_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5080/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     networks:
       - backend
 
 volumes:
   postgres_data-pg18:
   uploads:
-  prometheus_data:
-  grafana_data:
+  openobserve_data:
 
 networks:
   backend:

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -152,6 +154,8 @@ fun HomeScreen(
 
         SiruCard(
             modifier = Modifier.fillMaxWidth(),
+            containerColor = palette.primaryFixed,
+            borderColor = palette.primaryFixed,
             onClick = { onNavigateOrderTab(0) },
         ) {
             Row(
@@ -159,10 +163,10 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(stringResource(R.string.today_sales_label), style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.today_sales_label), style = MaterialTheme.typography.bodySmall, color = Color.White)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(todaySales.toWon(), style = MaterialTheme.typography.displaySmall, color = palette.text)
+                    Text(todaySales.toWon(), style = MaterialTheme.typography.displaySmall, color = Color.White)
                 }
                 SiruStatusBadge(
                     text = "${todayOrderCount}건",
@@ -173,7 +177,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 QuickStat("판매", "${todayOrderCount}건") { onNavigateOrderTab(3) }
                 QuickStat("매출 분석", "보기") { onNavigateSales() }
@@ -186,7 +190,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OrderSummaryBadge("신규", newCount, palette.warning) { onNavigateOrderTab(0) }
                 OrderSummaryBadge("준비 중", preparingCount, palette.success) { onNavigateOrderTab(1) }
@@ -303,13 +307,15 @@ fun HomeScreen(
 }
 
 @Composable
-private fun QuickStat(label: String, value: String, onClick: () -> Unit) {
+private fun RowScope.QuickStat(label: String, value: String, onClick: () -> Unit) {
     val palette = SiruTheme.palette
     Column(
         modifier = Modifier
+            .weight(1f)
             .clip(RoundedCornerShape(14.dp))
+            .background(palette.card)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = palette.primary)
@@ -318,18 +324,20 @@ private fun QuickStat(label: String, value: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun OrderSummaryBadge(
+private fun RowScope.OrderSummaryBadge(
     label: String,
     count: Int,
-    accent: androidx.compose.ui.graphics.Color,
+    accent: Color,
     onClick: () -> Unit,
 ) {
     val palette = SiruTheme.palette
     Column(
         modifier = Modifier
+            .weight(1f)
             .clip(RoundedCornerShape(16.dp))
+            .background(palette.background)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(count.toString(), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = accent)
