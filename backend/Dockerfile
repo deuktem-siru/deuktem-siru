@@ -1,21 +1,21 @@
-FROM eclipse-temurin:21-jdk AS builder
+FROM eclipse-temurin:21-jdk-noble AS builder
 
-WORKDIR /app
-
-COPY gradlew settings.gradle.kts build.gradle.kts ./
-COPY gradle ./gradle
-COPY src ./src
+WORKDIR /app/backend
+COPY shared ../shared
+COPY backend/gradlew backend/settings.gradle.kts backend/build.gradle.kts ./
+COPY backend/gradle ./gradle
+COPY backend/src/main ./src/main
 
 RUN chmod +x ./gradlew
 RUN ./gradlew clean bootJar --no-daemon
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-noble
 
 WORKDIR /app
 
 RUN mkdir -p /app/uploads/menu-images
 
-COPY --from=builder /app/build/libs/*.jar app.jar
+COPY --from=builder /app/backend/build/libs/*.jar app.jar
 
 EXPOSE 8080
 

@@ -1,15 +1,16 @@
 package com.deuktemsiru.common
 
-import org.springframework.data.domain.PageRequest
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Optional
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Pageable
 
 fun <T> Optional<T>.orNotFound(message: String): T =
     orElseThrow { NoSuchElementException(message) }
 
-fun safePage(page: Int, size: Int): PageRequest =
+fun safePage(page: Int, size: Int): Pageable =
     PageRequest.of(page.coerceAtLeast(0), size.coerceAtLeast(1).coerceAtMost(100))
 
 data class PageSlice<T>(val items: List<T>, val hasNext: Boolean)

@@ -1,0 +1,86 @@
+name: Android CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'shared/**'
+      - 'android-app/**'
+      - '.github/workflows/android.yml'
+      - 'mise.toml'
+      - '**/local.properties'
+      - '**/google-services.json'
+      - '**/*.jks'
+      - '**/*.keystore'
+  push:
+    branches: [main, develop]
+    paths:
+      - 'shared/**'
+      - 'android-app/**'
+      - '.github/workflows/android.yml'
+      - 'mise.toml'
+      - '**/local.properties'
+      - '**/google-services.json'
+      - '**/*.jks'
+      - '**/*.keystore'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: android-app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Block committed credentials
+        run: |
+          if git -C "$GITHUB_WORKSPACE" ls-files | grep -E '(^|/)(local\.properties|google-services\.json|.*\.(jks|keystore))$'; then
+            echo "Credentials and signing keys must not be committed."
+            exit 1
+          fi
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36.1" "build-tools;36.0.0"
+
+      - name: Build apps and run unit tests
+        shell: bash
+        run: |
+          tasks=(:buyer:assembleDebug :seller:assembleDebug :buyer:testDebugUnitTest :seller:testDebugUnitTest :common:testDebugUnitTest)
+          log="$RUNNER_TEMP/android-gradle.log"
+          if ./gradlew --console=plain "${tasks[@]}" 2>&1 | tee "$log"; then
+            exit 0
+          fi
+
+          # Retry dependency downloads once, never a compile or test failure.
+          if ! grep -Eq '^[[:space:]]*> Could not (GET|HEAD) .*https?://|^- Plugin Repositories \(could not resolve plugin artifact ' "$log"; then
+            exit 1
+          fi
+          echo "::warning::Gradle dependency resolution failed. Retrying once in 10 seconds."
+          sleep 10
+          ./gradlew --console=plain "${tasks[@]}"
