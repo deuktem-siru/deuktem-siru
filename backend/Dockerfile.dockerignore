@@ -1,0 +1,16 @@
+**
+!core/Cargo.toml
+!core/Cargo.lock
+!core/host.gradle
+!core/src/**
+!core/kotlin/**
+!backend/gradlew
+!backend/*.gradle.kts
+!backend/gradle/**
+!backend/src/main/**
+**/application-local.*
+**/application-secret.*
+**/*.env
+**/*.pem
+**/*.jks
+**/google-services.json

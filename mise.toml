@@ -1,0 +1,39 @@
+[tools]
+java = "temurin-21"
+uv = "0.13.14"
+
+[tasks.docs]
+description = "문서 구조와 링크 검사"
+run = "uv run --isolated python .github/scripts/check_docs.py"
+
+[tasks.api-contract]
+description = "OpenAPI 명세와 Android ApiService 계약 검사"
+run = "uv run --isolated python .github/scripts/check_api_contract.py"
+
+[tasks.openapi-export]
+description = "Springdoc OpenAPI JSON(docs/api/openapi.json) 갱신"
+run = "mise -C backend run openapi-export"
+
+[tasks.core]
+description = "공통 Kotlin 주문 계산 코어 테스트"
+run = "./core/gradlew -p core test"
+
+[tasks.backend]
+description = "백엔드 검사"
+run = "mise -C backend run check"
+
+[tasks.android]
+description = "Android 앱 검사"
+run = "mise -C android-app run check"
+
+[tasks.test]
+description = "공통 코어, 백엔드, Android 단위 테스트"
+run = ["mise run core", "mise -C backend run test", "mise -C android-app run test"]
+
+[tasks.build]
+description = "서버 JAR와 Android 디버그 APK 빌드"
+run = ["mise -C backend run build", "mise -C android-app run build"]
+
+[tasks.check]
+description = "문서, API 계약, 공통 코어, 백엔드, Android 검사"
+run = [{ task = "docs" }, { task = "api-contract" }, { task = "core" }, { task = "backend" }, { task = "android" }]
