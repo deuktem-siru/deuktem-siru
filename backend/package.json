@@ -11,6 +11,6 @@
     "bruno:test": "cd bruno && bru run --env Local --reporter-junit ../build/reports/bruno/junit.xml"
   },
   "devDependencies": {
-    "@usebruno/cli": "4.3.0"
+    "@usebruno/cli": "4.4.0"
   }
 }
