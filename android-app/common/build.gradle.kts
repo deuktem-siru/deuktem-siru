@@ -38,7 +38,7 @@ dependencies {
     api(platform(libs.firebase.bom))
     api(libs.firebase.messaging)
     api("com.squareup.retrofit2:retrofit:2.11.0")
-    api("com.squareup.retrofit2:converter-gson:2.11.0")
+    api("com.squareup.retrofit2:converter-gson:3.0.0")
     api(libs.kotlinx.coroutines.android)
     api("com.kakao.sdk:v2-user:2.21.0")
     testImplementation(libs.junit)
