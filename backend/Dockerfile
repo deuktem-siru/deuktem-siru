@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jdk-noble AS builder
+FROM eclipse-temurin:24-jdk-noble AS builder
 
 WORKDIR /app/backend
 COPY core ../core
@@ -9,7 +9,7 @@ COPY backend/src/main ./src/main
 RUN chmod +x ./gradlew
 RUN ./gradlew clean bootJar --no-daemon
 
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:24-jre-noble
 
 WORKDIR /app
 
